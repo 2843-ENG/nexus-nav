@@ -10,10 +10,76 @@ interface Env {
         run: () => Promise<{ success: boolean; meta: any }>;
       };
       all: () => Promise<{ results: any[] }>;
+      first: () => Promise<any>;
       run: () => Promise<{ success: boolean; meta: any }>;
     };
     batch: (statements: any[]) => Promise<any[]>;
   };
+}
+
+// Auto-initialize tables so an empty D1 database never throws 500
+async function ensureTables(db: any) {
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS categories (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        icon_name TEXT DEFAULT 'Folder',
+        sort_order INTEGER DEFAULT 0,
+        is_private INTEGER DEFAULT 0,
+        created_at INTEGER NOT NULL
+      );
+    `).run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS bookmarks (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        url TEXT NOT NULL,
+        description TEXT DEFAULT '',
+        category_id TEXT NOT NULL,
+        icon TEXT DEFAULT '',
+        is_pinned INTEGER DEFAULT 0,
+        clicks INTEGER DEFAULT 0,
+        tags TEXT DEFAULT '[]',
+        created_at INTEGER NOT NULL
+      );
+    `).run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+    `).run();
+
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS admin_auth (
+        id TEXT PRIMARY KEY,
+        password_hash TEXT NOT NULL,
+        hint TEXT DEFAULT '',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+    `).run();
+
+    // Check if categories table is empty, if so seed defaults
+    const catCount = await db.prepare('SELECT COUNT(*) as count FROM categories').first();
+    if (!catCount || Number(catCount.count) === 0) {
+      await db.prepare(`
+        INSERT OR IGNORE INTO categories (id, name, icon_name, sort_order, created_at) VALUES 
+        ('fav', '常用推荐', 'Star', 1, 1700000000),
+        ('dev', '开发编程', 'Code2', 2, 1700000001),
+        ('ai', '人工智能', 'Sparkles', 3, 1700000002),
+        ('design', '设计灵感', 'Palette', 4, 1700000003),
+        ('office', '效率办公', 'Briefcase', 5, 1700000004),
+        ('media', '摸鱼资讯', 'Coffee', 6, 1700000005);
+      `).run();
+    }
+  } catch (initErr) {
+    console.warn('Auto ensureTables error (may already exist):', initErr);
+  }
 }
 
 export const onRequest: any = async (context: {
@@ -28,7 +94,7 @@ export const onRequest: any = async (context: {
   // CORS headers
   const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS, HEAD',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Content-Type': 'application/json; charset=utf-8',
   };
@@ -49,13 +115,22 @@ export const onRequest: any = async (context: {
     );
   }
 
+  // Health check
+  if (path === 'health' || (request.method === 'HEAD' && (path === 'data' || path === ''))) {
+    return new Response(JSON.stringify({ status: 'ok', isD1Bound: true }), { headers: corsHeaders });
+  }
+
   try {
-    // 1. GET /api/data - fetch all categories, bookmarks, and settings
+    // Automatically ensure tables exist on first run
+    await ensureTables(env.DB);
+
+    // 1. GET /api/data - fetch all categories, bookmarks, settings, and admin auth
     if (request.method === 'GET' && (path === 'data' || path === '')) {
-      const [catResult, bmResult, setResult] = await Promise.all([
+      const [catResult, bmResult, setResult, authResult] = await Promise.all([
         env.DB.prepare('SELECT * FROM categories ORDER BY sort_order ASC').all(),
         env.DB.prepare('SELECT * FROM bookmarks ORDER BY is_pinned DESC, clicks DESC, created_at DESC').all(),
         env.DB.prepare('SELECT * FROM settings').all(),
+        env.DB.prepare('SELECT password_hash FROM admin_auth WHERE id = "admin"').first().catch(() => null),
       ]);
 
       const categories = (catResult.results || []).map((c: any) => ({
@@ -88,17 +163,48 @@ export const onRequest: any = async (context: {
         }
       });
 
+      // If admin password is in admin_auth table, ensure settings has it
+      if (authResult?.password_hash) {
+        settings.adminPassword = authResult.password_hash;
+      }
+
       return new Response(
         JSON.stringify({
           status: 'ok',
           isD1Bound: true,
-          data: { categories, bookmarks, settings },
+          data: {
+            categories,
+            bookmarks,
+            settings,
+            hasAdminPassword: Boolean(settings.adminPassword),
+          },
         }),
         { headers: corsHeaders }
       );
     }
 
-    // 2. POST /api/bookmarks - add or update bookmark
+    // 2. POST /api/auth/password - save/change admin password in admin_auth table
+    if (request.method === 'POST' && path === 'auth/password') {
+      const body = await request.json() as any;
+      const { password = '' } = body;
+
+      const now = Date.now();
+      await env.DB.prepare(
+        `INSERT INTO admin_auth (id, password_hash, updated_at, created_at)
+         VALUES ('admin', ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET password_hash=excluded.password_hash, updated_at=excluded.updated_at`
+      ).bind(password, now, now).run();
+
+      // Also persist to settings table for redundancy
+      await env.DB.prepare(
+        `INSERT INTO settings (key, value, updated_at) VALUES ('adminPassword', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`
+      ).bind(JSON.stringify(password), now).run();
+
+      return new Response(JSON.stringify({ status: 'ok', message: '密码已成功保存到 D1 admin_auth 表' }), { headers: corsHeaders });
+    }
+
+    // 3. POST /api/bookmarks - add or update bookmark
     if (request.method === 'POST' && path === 'bookmarks') {
       const body = await request.json() as any;
       const { id, title, url: bmUrl, description = '', categoryId, icon = '', isPinned = false, clicks = 0, tags = [] } = body;
@@ -126,14 +232,14 @@ export const onRequest: any = async (context: {
       return new Response(JSON.stringify({ status: 'ok', id }), { headers: corsHeaders });
     }
 
-    // 3. DELETE /api/bookmarks/:id
+    // 4. DELETE /api/bookmarks/:id
     if (request.method === 'DELETE' && path.startsWith('bookmarks/')) {
       const id = path.split('/')[1];
       await env.DB.prepare('DELETE FROM bookmarks WHERE id = ?').bind(id).run();
       return new Response(JSON.stringify({ status: 'ok', deletedId: id }), { headers: corsHeaders });
     }
 
-    // 4. POST /api/categories - add or update category
+    // 5. POST /api/categories - add or update category
     if (request.method === 'POST' && path === 'categories') {
       const body = await request.json() as any;
       const { id, name, iconName = 'Folder', sortOrder = 0, isPrivate = false } = body;
@@ -148,7 +254,7 @@ export const onRequest: any = async (context: {
       return new Response(JSON.stringify({ status: 'ok', id }), { headers: corsHeaders });
     }
 
-    // 5. DELETE /api/categories/:id
+    // 6. DELETE /api/categories/:id
     if (request.method === 'DELETE' && path.startsWith('categories/')) {
       const id = path.split('/')[1];
       await env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id).run();
@@ -156,7 +262,7 @@ export const onRequest: any = async (context: {
       return new Response(JSON.stringify({ status: 'ok', deletedId: id }), { headers: corsHeaders });
     }
 
-    // 6. POST /api/settings - save settings
+    // 7. POST /api/settings - save settings
     if (request.method === 'POST' && path === 'settings') {
       const body = await request.json() as any;
       for (const [key, val] of Object.entries(body)) {
@@ -164,11 +270,20 @@ export const onRequest: any = async (context: {
           `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
            ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`
         ).bind(key, JSON.stringify(val), Date.now()).run();
+
+        if (key === 'adminPassword' && typeof val === 'string' && val.length > 0) {
+          const now = Date.now();
+          await env.DB.prepare(
+            `INSERT INTO admin_auth (id, password_hash, updated_at, created_at)
+             VALUES ('admin', ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET password_hash=excluded.password_hash, updated_at=excluded.updated_at`
+          ).bind(val, now, now).run();
+        }
       }
       return new Response(JSON.stringify({ status: 'ok' }), { headers: corsHeaders });
     }
 
-    // 7. POST /api/sync - full bulk sync from client to D1
+    // 8. POST /api/sync - full bulk sync from client to D1
     if (request.method === 'POST' && path === 'sync') {
       const { categories = [], bookmarks = [], settings = {} } = await request.json() as any;
 
@@ -210,6 +325,16 @@ export const onRequest: any = async (context: {
           `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
            ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`
         ).bind(key, JSON.stringify(val), Date.now()).run();
+
+        // If settings has adminPassword, save to admin_auth table
+        if (key === 'adminPassword' && typeof val === 'string' && val.length > 0) {
+          const now = Date.now();
+          await env.DB.prepare(
+            `INSERT INTO admin_auth (id, password_hash, updated_at, created_at)
+             VALUES ('admin', ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET password_hash=excluded.password_hash, updated_at=excluded.updated_at`
+          ).bind(val, now, now).run();
+        }
       }
 
       return new Response(JSON.stringify({ status: 'ok', synced: true }), { headers: corsHeaders });

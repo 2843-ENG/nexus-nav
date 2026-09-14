@@ -40,28 +40,25 @@ export function App() {
   const [isD1Connected, setIsD1Connected] = useState(false);
   const [d1StatusMessage, setD1StatusMessage] = useState('初始化存储层...');
 
-  // 1. Initial Data Loading (from Cloudflare D1 or local IndexedDB fallback)
+  // 1. Initial Data Loading (from Cloudflare D1 or local IndexedDB/localStorage fallback)
   const loadInitialData = useCallback(async () => {
     try {
-      const isOnline = await StorageService.checkD1Status();
-      setIsD1Connected(isOnline);
-      setD1StatusMessage(isOnline ? '已连接 Cloudflare D1' : '当前使用客户端本地离线存储');
+      const data = await StorageService.loadAllData();
+      setIsD1Connected(data.isCloudflareD1Active);
+      setD1StatusMessage(data.d1StatusMessage);
 
-      const loadedCats = await StorageService.getCategories();
-      const loadedBms = await StorageService.getBookmarks();
-      const loadedSettings = await StorageService.getSettings();
-
-      if (loadedCats && loadedCats.length > 0) {
-        setCategories(loadedCats);
+      if (data.categories && data.categories.length > 0) {
+        setCategories(data.categories);
       }
-      if (loadedBms && loadedBms.length > 0) {
-        setBookmarks(loadedBms);
+      if (data.bookmarks && data.bookmarks.length > 0) {
+        setBookmarks(data.bookmarks);
       }
-      if (loadedSettings) {
-        setSettings(loadedSettings);
+      if (data.settings) {
+        setSettings(data.settings);
       }
     } catch (err) {
       console.error('Failed loading data from storage:', err);
+      setIsD1Connected(false);
       setD1StatusMessage('存储层已就绪 (本地模式)');
     }
   }, []);
@@ -176,6 +173,7 @@ export function App() {
       const updated = { ...settings, adminPassword: newPassword };
       setSettings(updated);
       await StorageService.saveSettings(updated);
+      await StorageService.syncAdminPassword(newPassword);
       setIsUnlocked(true);
     },
     [settings]
@@ -246,12 +244,28 @@ export function App() {
             ? 'bg-slate-900/85 border-slate-700/80 text-slate-100'
             : 'bg-white/85 border-white/90 text-slate-800'
         }`}>
-          {/* Brand header on mobile top bar (static brand, non-clickable) */}
-          <div className="flex items-center gap-2 px-2.5 py-1 text-xs font-bold select-none">
+          {/* Brand header on mobile top bar */}
+          <div className="flex items-center gap-2 px-1 py-1 text-xs font-bold select-none">
             <div className="w-7 h-7 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 flex items-center justify-center text-white shadow-xs">
               <Sparkles className="w-4 h-4" />
             </div>
             <span className="font-bold text-sm tracking-tight">轻阅导航</span>
+
+            {/* Storage Mode Pill on Mobile */}
+            <button
+              onClick={() => setIsCloudflareModalOpen(true)}
+              title={isD1Connected ? '已连接 Cloudflare D1 边缘数据库' : '本地离线模式 (点击绑定 D1)'}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer active:scale-95 ${
+                isD1Connected
+                  ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                  : isDark
+                  ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                  : 'bg-amber-50 text-amber-700 border-amber-200'
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${isD1Connected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`} />
+              <span>{isD1Connected ? 'D1 模式' : '本地模式'}</span>
+            </button>
           </div>
 
           {/* Center/Right quick action buttons */}
@@ -451,6 +465,8 @@ export function App() {
             isUnlocked={isUnlocked}
             onOpenAuthModal={() => setIsAuthModalOpen(true)}
             onOpenCategoryCardModal={() => setIsCategoryCardModalOpen(true)}
+            isD1Connected={isD1Connected}
+            onOpenCloudflareModal={() => setIsCloudflareModalOpen(true)}
           />
         </div>
       </div>

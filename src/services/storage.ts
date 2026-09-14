@@ -17,7 +17,7 @@ export interface StorageData {
 }
 
 export class StorageService {
-  private static isD1Connected = false;
+  public static isD1Connected = false;
 
   // Initial load: tries Cloudflare D1 first, falls back to localStorage, then default seeds
   static async loadAllData(): Promise<StorageData> {
@@ -25,7 +25,7 @@ export class StorageService {
     let bookmarks: Bookmark[] = [];
     let settings: AcrylicSettings = { ...DEFAULT_SETTINGS };
     let isCloudflareD1Active = false;
-    let d1StatusMessage = '本地存储模式 (随时可一键部署至 Cloudflare Pages + D1)';
+    let d1StatusMessage = '本地存储模式 (当前使用浏览器离线存储)';
 
     // 1. Try fetching from Cloudflare Pages API
     try {
@@ -48,6 +48,11 @@ export class StorageService {
           if (json.data.settings && Object.keys(json.data.settings).length > 0) {
             settings = { ...DEFAULT_SETTINGS, ...json.data.settings };
           }
+
+          // Also update local cache for offline reliability
+          if (categories.length > 0) this.saveLocalCategories(categories);
+          if (bookmarks.length > 0) this.saveLocalBookmarks(bookmarks);
+          this.saveLocalSettings(settings);
         }
       }
     } catch {
@@ -96,6 +101,16 @@ export class StorageService {
       this.saveLocalBookmarks(bookmarks);
     }
 
+    // If D1 is active but empty, auto-sync initial seeds to D1
+    if (isCloudflareD1Active && categories.length > 0 && bookmarks.length > 0) {
+      try {
+        // Run a lightweight sync in background
+        this.bulkSyncToD1(categories, bookmarks, settings);
+      } catch (e) {
+        console.warn('Initial seed to D1 failed', e);
+      }
+    }
+
     return {
       categories,
       bookmarks,
@@ -107,8 +122,14 @@ export class StorageService {
 
   static async checkD1Status(): Promise<boolean> {
     try {
-      const res = await fetch('/api/data', { method: 'HEAD' });
-      return res.ok;
+      const res = await fetch('/api/health');
+      if (res.ok) {
+        const json = await res.json().catch(() => ({}));
+        const active = json?.isD1Bound !== false;
+        this.isD1Connected = active;
+        return active;
+      }
+      return false;
     } catch {
       return false;
     }
@@ -153,6 +174,7 @@ export class StorageService {
   static async saveBookmarks(bookmarks: Bookmark[]) {
     this.saveLocalBookmarks(bookmarks);
     if (this.isD1Connected) {
+      // Bulk sync or single bookmark sync
       for (const bm of bookmarks) {
         this.syncBookmark(bm);
       }
@@ -163,6 +185,24 @@ export class StorageService {
     this.saveLocalSettings(settings);
     if (this.isD1Connected) {
       this.syncSettings(settings);
+      if (settings.adminPassword) {
+        this.syncAdminPassword(settings.adminPassword);
+      }
+    }
+  }
+
+  // Save and sync admin password to D1's admin_auth table
+  static async syncAdminPassword(password: string): Promise<boolean> {
+    try {
+      const res = await fetch('/api/auth/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      return res.ok;
+    } catch (e) {
+      console.warn('Failed to sync admin password to D1 admin_auth table', e);
+      return false;
     }
   }
 
@@ -273,7 +313,7 @@ export class StorageService {
     } catch (err: any) {
       return {
         success: false,
-        message: '无法连接到 /api/sync，当前处于本地开发或静态预览环境。部署到 Cloudflare Pages 后即可直接连接 D1！',
+        message: '无法连接到 /api/sync，当前处于本地开发或离线环境。部署到 Cloudflare Pages 并绑定 D1 后即可直接连接！',
       };
     }
   }
@@ -312,10 +352,19 @@ export class StorageService {
       '  updated_at INTEGER NOT NULL',
       ');',
       '',
+      'CREATE TABLE IF NOT EXISTS admin_auth (',
+      '  id TEXT PRIMARY KEY,',
+      '  password_hash TEXT NOT NULL,',
+      '  hint TEXT DEFAULT \'\',',
+      '  created_at INTEGER NOT NULL,',
+      '  updated_at INTEGER NOT NULL',
+      ');',
+      '',
       '-- 清理历史并写入当前数据',
       'DELETE FROM categories;',
       'DELETE FROM bookmarks;',
       'DELETE FROM settings;',
+      'DELETE FROM admin_auth;',
       '',
     ];
 
@@ -349,6 +398,13 @@ export class StorageService {
       lines.push(
         `INSERT INTO settings (key, value, updated_at) VALUES ('${key}', '${valStr}', ${Date.now()});`
       );
+    }
+
+    // Admin password
+    if (settings.adminPassword) {
+      const pwd = settings.adminPassword.replace(/'/g, "''");
+      lines.push('');
+      lines.push(`INSERT INTO admin_auth (id, password_hash, hint, created_at, updated_at) VALUES ('admin', '${pwd}', '', ${Date.now()}, ${Date.now()});`);
     }
 
     return lines.join('\n');

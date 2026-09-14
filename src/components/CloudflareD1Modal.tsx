@@ -153,6 +153,15 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
   updated_at INTEGER NOT NULL
+);
+
+-- 4. 管理员密码与鉴权表 (持久化存储管理密码)
+CREATE TABLE IF NOT EXISTS admin_auth (
+  id TEXT PRIMARY KEY,
+  password_hash TEXT NOT NULL,
+  hint TEXT DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
 );`;
 
   const isDark = !!settings.darkMode;

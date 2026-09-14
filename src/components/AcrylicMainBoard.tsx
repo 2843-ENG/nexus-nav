@@ -18,6 +18,8 @@ interface AcrylicMainBoardProps {
   isUnlocked?: boolean;
   onOpenAuthModal?: () => void;
   onOpenCategoryCardModal?: () => void;
+  isD1Connected?: boolean;
+  onOpenCloudflareModal?: () => void;
 }
 
 export const AcrylicMainBoard: React.FC<AcrylicMainBoardProps> = ({
@@ -35,6 +37,8 @@ export const AcrylicMainBoard: React.FC<AcrylicMainBoardProps> = ({
   isUnlocked = false,
   onOpenAuthModal,
   onOpenCategoryCardModal,
+  isD1Connected = false,
+  onOpenCloudflareModal,
 }) => {
   const [searchKeyword, setSearchKeyword] = React.useState('');
   const isDark = !!settings.darkMode;
@@ -122,6 +126,8 @@ export const AcrylicMainBoard: React.FC<AcrylicMainBoardProps> = ({
           isUnlocked={isUnlocked}
           onOpenAuthModal={onOpenAuthModal}
           onOpenCategoryCardModal={onOpenCategoryCardModal}
+          isD1Connected={isD1Connected}
+          onOpenCloudflareModal={onOpenCloudflareModal}
         />
       </div>
     </main>

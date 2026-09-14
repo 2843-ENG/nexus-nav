@@ -34,6 +34,15 @@ CREATE TABLE IF NOT EXISTS settings (
   updated_at INTEGER NOT NULL
 );
 
+-- 4. Admin Auth & Password Table
+CREATE TABLE IF NOT EXISTS admin_auth (
+  id TEXT PRIMARY KEY,
+  password_hash TEXT NOT NULL,
+  hint TEXT DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
 -- Seed initial categories if empty
 INSERT OR IGNORE INTO categories (id, name, icon_name, sort_order, created_at) VALUES 
 ('fav', '常用推荐', 'Star', 1, 1700000000),
