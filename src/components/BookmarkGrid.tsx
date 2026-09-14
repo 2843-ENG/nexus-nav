@@ -165,7 +165,7 @@ export const BookmarkGrid: React.FC<BookmarkGridProps> = ({
               id="btn-category-menu-header"
               type="button"
               onClick={onOpenCategoryCardModal}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-bold text-xs cursor-pointer shadow-xs active:scale-95 transition-all whitespace-nowrap ${
+              className={`flex lg:hidden items-center gap-1.5 px-3 py-1.5 rounded-xl border font-bold text-xs cursor-pointer shadow-xs active:scale-95 transition-all whitespace-nowrap ${
                 isDark
                   ? 'bg-slate-800/80 hover:bg-slate-700 text-sky-400 border-slate-700/80 shadow-xs'
                   : 'bg-white/80 hover:bg-white text-slate-700 hover:text-sky-600 border-slate-200/90 shadow-xs'

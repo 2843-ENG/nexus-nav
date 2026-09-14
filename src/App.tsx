@@ -246,17 +246,13 @@ export function App() {
             ? 'bg-slate-900/85 border-slate-700/80 text-slate-100'
             : 'bg-white/85 border-white/90 text-slate-800'
         }`}>
-          {/* Brand header on mobile top bar */}
-          <button
-            onClick={() => setIsCategoryCardModalOpen(true)}
-            className="flex items-center gap-2 px-2.5 py-1 rounded-xl text-xs font-bold cursor-pointer transition-all active:scale-95"
-            title="点击打开分类选择菜单"
-          >
+          {/* Brand header on mobile top bar (static brand, non-clickable) */}
+          <div className="flex items-center gap-2 px-2.5 py-1 text-xs font-bold select-none">
             <div className="w-7 h-7 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 flex items-center justify-center text-white shadow-xs">
               <Sparkles className="w-4 h-4" />
             </div>
             <span className="font-bold text-sm tracking-tight">轻阅导航</span>
-          </button>
+          </div>
 
           {/* Center/Right quick action buttons */}
           <div className="flex items-center gap-1.5">
