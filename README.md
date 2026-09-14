@@ -122,53 +122,37 @@ npm run build
    - **构建输出目录**：`dist`
 4. 点击 **保存并部署**。
 
-#### 第三步：绑定 D1 数据库到 Pages
-1. 部署完成后，在 Pages 项目详情页点击 **设置 (Settings)** -> **函数 (Functions)**。
+#### 第三步：在 Cloudflare 网页端绑定 D1 数据库（无需修改代码）
+1. 部署完成后，在 Cloudflare 控制台进入你的 Pages 项目，点击 **设置 (Settings)** -> **函数 (Functions)**。
 2. 找到 **D1 数据库绑定 (D1 Database Bindings)**，点击 **添加绑定**：
-   - **变量名称 (Variable name)**：必须填 `DB`（区分大小写，与 `/functions/api/[[route]].ts` 保持一致）
-   - **D1 数据库**：选择刚刚创建的 `nav-db`
-3. 重新触发一次部署（或进入 Deployments 重新构建），之后打开你的 Pages 域名，导航站即可直接读写 Cloudflare D1 数据库！
+   - **变量名称 (Variable name)**：必须填 `DB`（全大写，与 `/functions/api/[[route]].ts` 保持一致）
+   - **D1 数据库**：选择你在网页端创建好的 `nav-db`
+3. 无需在代码或 `wrangler.toml` 中硬编码任何数据库 ID，Cloudflare 边缘环境会自动将绑定的 `DB` 注入给接口。重新触发一次部署后，打开你的 Pages 域名即可直接读写 Cloudflare D1！
 
 ---
 
-### 方式二：使用 Wrangler CLI 命令行部署（推荐开发者）
+### 方式二：使用 Wrangler CLI 命令行部署
 
 #### 1. 登录 Cloudflare
 ```bash
 npx wrangler login
 ```
 
-#### 2. 创建 D1 数据库
+#### 2. 创建 D1 数据库并初始化表结构
 ```bash
+# 创建 D1 数据库
 npx wrangler d1 create nav-db
-```
-命令执行后会返回如下输出：
-```toml
-[[d1_databases]]
-binding = "DB"
-database_name = "nav-db"
-database_id = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-```
 
-#### 3. 配置 `wrangler.toml`
-将上述输出中的 `database_id` 填入项目根目录下的 `wrangler.toml` 文件中：
-```toml
-name = "acrylic-glass-nav"
-pages_build_output_dir = "./dist"
-compatibility_date = "2024-09-01"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "nav-db"
-database_id = "你的-D1-DATABASE-ID"
-```
-
-#### 4. 执行 SQL 初始化表结构
-```bash
+# 执行 SQL 初始化数据表
 npx wrangler d1 execute nav-db --file=./schema.sql --remote
 ```
 
-#### 5. 构建并发布到 Cloudflare Pages
+#### 3. 在 Cloudflare 网页端绑定 D1
+无需在 `wrangler.toml` 中写死数据库 ID，直接登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)：
+1. 进入 **Workers 和 Pages** -> 你的 Pages 项目 -> **Settings** -> **Functions**。
+2. 添加 **D1 database bindings**：变量名填写 `DB`，数据库选择刚创建的 `nav-db` 即可。
+
+#### 4. 构建并发布到 Cloudflare Pages
 ```bash
 npm run build
 npx wrangler pages deploy dist --project-name=acrylic-glass-nav

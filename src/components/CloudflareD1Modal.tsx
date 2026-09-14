@@ -380,15 +380,18 @@ CREATE TABLE IF NOT EXISTS settings (
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70">
                 <div className="flex items-center gap-2 font-bold text-slate-800 mb-1">
                   <span className="w-5 h-5 rounded-full bg-orange-500 text-white text-[11px] flex items-center justify-center">3</span>
-                  在 Pages 绑定 D1
+                  在 Cloudflare 网页端绑定 D1（无需修改任何配置文件）
                 </div>
                 <p className="text-slate-600">
-                  在 Cloudflare 控制台打开你的 Pages 项目，点击「Settings」→「Functions」→「D1 database bindings」，添加一个绑定：
+                  在 Cloudflare 网页控制台打开你的 Pages 项目，进入「Settings (设置)」→「Functions (函数)」→「D1 database bindings」，添加一个绑定：
                 </p>
                 <ul className="list-disc pl-5 mt-1 space-y-0.5 text-slate-600">
-                  <li><strong>Variable name (变量名)</strong>：填 <code className="bg-slate-200 px-1 py-0.5 rounded text-orange-700">DB</code></li>
-                  <li><strong>D1 Database</strong>：选择你创建的 <code className="bg-slate-200 px-1 py-0.5 rounded text-orange-700">nav-db</code></li>
+                  <li><strong>Variable name (变量名)</strong>：填 <code className="bg-slate-200 px-1 py-0.5 rounded text-orange-700">DB</code>（全大写）</li>
+                  <li><strong>D1 Database</strong>：选择你在控制台创建的数据库名称（如 <code className="bg-slate-200 px-1 py-0.5 rounded text-orange-700">nav-db</code>）</li>
                 </ul>
+                <p className="text-[11px] text-slate-500 mt-1.5">
+                  绑定完成后，Cloudflare 边缘运行时会自动将数据库句柄提供给接口，代码与 wrangler.toml 中无需写死任何 ID。
+                </p>
               </div>
 
               {/* Step 4 */}
