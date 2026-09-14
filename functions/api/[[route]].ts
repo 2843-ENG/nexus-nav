@@ -89,7 +89,7 @@ export const onRequest: any = async (context: {
 }) => {
   const { request, env } = context;
   const url = new URL(request.url);
-  const path = url.pathname.replace(/^\/api\/?/, '');
+  const path = (context.params?.route ? context.params.route.join('/') : url.pathname.replace(/^\/api\/?/, '')).replace(/^\/+/, '').replace(/\/+$/, '');
 
   // CORS headers
   const corsHeaders = {
@@ -232,10 +232,21 @@ export const onRequest: any = async (context: {
       return new Response(JSON.stringify({ status: 'ok', id }), { headers: corsHeaders });
     }
 
-    // 4. DELETE /api/bookmarks/:id
-    if (request.method === 'DELETE' && path.startsWith('bookmarks/')) {
-      const id = path.split('/')[1];
-      await env.DB.prepare('DELETE FROM bookmarks WHERE id = ?').bind(id).run();
+    // 4. DELETE /api/bookmarks/:id OR POST /api/bookmarks/delete
+    if (
+      (request.method === 'DELETE' && (path === 'bookmarks' || path.startsWith('bookmarks/'))) ||
+      (request.method === 'POST' && path === 'bookmarks/delete')
+    ) {
+      let id = '';
+      if (path.startsWith('bookmarks/')) {
+        id = decodeURIComponent(path.slice('bookmarks/'.length).trim());
+      } else {
+        const body = (await request.json().catch(() => ({}))) as any;
+        id = body?.id || url.searchParams.get('id') || '';
+      }
+      if (id) {
+        await env.DB.prepare('DELETE FROM bookmarks WHERE id = ?').bind(id).run();
+      }
       return new Response(JSON.stringify({ status: 'ok', deletedId: id }), { headers: corsHeaders });
     }
 
@@ -254,18 +265,30 @@ export const onRequest: any = async (context: {
       return new Response(JSON.stringify({ status: 'ok', id }), { headers: corsHeaders });
     }
 
-    // 6. DELETE /api/categories/:id
-    if (request.method === 'DELETE' && path.startsWith('categories/')) {
-      const id = path.split('/')[1];
-      // Reassign bookmarks in this category to first remaining category so they are preserved
-      try {
-        const firstCat = await env.DB.prepare('SELECT id FROM categories WHERE id != ? ORDER BY sort_order ASC LIMIT 1').bind(id).first();
-        const fallbackId = firstCat?.id ? String(firstCat.id) : 'fav';
-        await env.DB.prepare('UPDATE bookmarks SET category_id = ? WHERE category_id = ?').bind(fallbackId, id).run();
-      } catch (err) {
-        console.warn('Could not reassign bookmarks:', err);
+    // 6. DELETE /api/categories/:id OR POST /api/categories/delete
+    if (
+      (request.method === 'DELETE' && (path === 'categories' || path.startsWith('categories/'))) ||
+      (request.method === 'POST' && path === 'categories/delete')
+    ) {
+      let id = '';
+      if (path.startsWith('categories/')) {
+        id = decodeURIComponent(path.slice('categories/'.length).trim());
+      } else {
+        const body = (await request.json().catch(() => ({}))) as any;
+        id = body?.id || url.searchParams.get('id') || '';
       }
-      await env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id).run();
+
+      if (id) {
+        // Reassign bookmarks in this category to first remaining category so they are preserved
+        try {
+          const firstCat = await env.DB.prepare('SELECT id FROM categories WHERE id != ? ORDER BY sort_order ASC LIMIT 1').bind(id).first();
+          const fallbackId = firstCat?.id ? String(firstCat.id) : 'fav';
+          await env.DB.prepare('UPDATE bookmarks SET category_id = ? WHERE category_id = ?').bind(fallbackId, id).run();
+        } catch (err) {
+          console.warn('Could not reassign bookmarks:', err);
+        }
+        await env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id).run();
+      }
       return new Response(JSON.stringify({ status: 'ok', deletedId: id }), { headers: corsHeaders });
     }
 

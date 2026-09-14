@@ -91,13 +91,15 @@ export function App() {
   const handleAddCategory = async (cat: Category) => {
     const updated = [...categories, cat];
     setCategories(updated);
-    await StorageService.saveCategories(updated);
+    StorageService.saveLocalCategories(updated);
+    await StorageService.syncCategory(cat);
   };
 
   const handleUpdateCategory = async (cat: Category) => {
     const updated = categories.map((c) => (c.id === cat.id ? cat : c));
     setCategories(updated);
-    await StorageService.saveCategories(updated);
+    StorageService.saveLocalCategories(updated);
+    await StorageService.syncCategory(cat);
   };
 
   const handleDeleteCategory = async (id: string) => {
@@ -112,8 +114,8 @@ export function App() {
       b.categoryId === id ? { ...b, categoryId: fallbackId } : b
     );
     setBookmarks(updatedBookmarks);
-    await StorageService.saveCategories(updated);
-    await StorageService.saveBookmarks(updatedBookmarks);
+    StorageService.saveLocalCategories(updated);
+    StorageService.saveLocalBookmarks(updatedBookmarks);
     await StorageService.deleteD1Category(id);
   };
 
@@ -128,13 +130,15 @@ export function App() {
       updated = [bookmark, ...bookmarks];
     }
     setBookmarks(updated);
-    await StorageService.saveBookmarks(updated);
+    StorageService.saveLocalBookmarks(updated);
+    await StorageService.syncBookmark(bookmark);
   };
 
   const handleDeleteBookmark = async (id: string) => {
     const updated = bookmarks.filter((b) => b.id !== id);
     setBookmarks(updated);
-    await StorageService.saveBookmarks(updated);
+    StorageService.saveLocalBookmarks(updated);
+    await StorageService.deleteD1Bookmark(id);
   };
 
   const handleTogglePin = async (bm: Bookmark) => {

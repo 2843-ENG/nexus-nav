@@ -231,49 +231,112 @@ export class StorageService {
     }
   }
 
-  // Async sync to D1 if connected
+  // Async sync to D1
   static async syncBookmark(bookmark: Bookmark) {
-    if (!this.isD1Connected) return;
     try {
-      await fetch('/api/bookmarks', {
+      const res = await fetch('/api/bookmarks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(bookmark),
       });
+      if (res.ok) {
+        this.isD1Connected = true;
+      }
     } catch (e) {
       console.warn('D1 bookmark sync failed', e);
     }
   }
 
   static async deleteD1Bookmark(id: string) {
-    if (!this.isD1Connected) return;
     try {
-      await fetch(`/api/bookmarks/${id}`, { method: 'DELETE' });
+      // 1. First attempt: standard REST DELETE /api/bookmarks/:id
+      const res = await fetch(`/api/bookmarks/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (res.ok) {
+        this.isD1Connected = true;
+        return true;
+      }
+
+      // 2. Second attempt / fallback: POST /api/bookmarks/delete (works across all CDN/firewall setups)
+      const fallbackRes = await fetch('/api/bookmarks/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (fallbackRes.ok) {
+        this.isD1Connected = true;
+        return true;
+      }
     } catch (e) {
-      console.warn('D1 bookmark delete failed', e);
+      console.warn('D1 bookmark delete failed, trying fallback POST', e);
+      try {
+        await fetch('/api/bookmarks/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id }),
+        });
+      } catch (err2) {
+        console.warn('Fallback delete also failed', err2);
+      }
     }
+    return false;
+  }
+
+  static async deleteBookmark(id: string, updatedBookmarks: Bookmark[]) {
+    this.saveLocalBookmarks(updatedBookmarks);
+    await this.deleteD1Bookmark(id);
   }
 
   static async syncCategory(category: Category) {
-    if (!this.isD1Connected) return;
     try {
-      await fetch('/api/categories', {
+      const res = await fetch('/api/categories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(category),
       });
+      if (res.ok) {
+        this.isD1Connected = true;
+      }
     } catch (e) {
       console.warn('D1 category sync failed', e);
     }
   }
 
   static async deleteD1Category(id: string) {
-    if (!this.isD1Connected) return;
     try {
-      await fetch(`/api/categories/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/categories/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (res.ok) {
+        this.isD1Connected = true;
+        return true;
+      }
+
+      const fallbackRes = await fetch('/api/categories/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (fallbackRes.ok) {
+        this.isD1Connected = true;
+        return true;
+      }
     } catch (e) {
       console.warn('D1 category delete failed', e);
+      try {
+        await fetch('/api/categories/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id }),
+        });
+      } catch (err2) {
+        console.warn('Fallback category delete failed', err2);
+      }
     }
+    return false;
   }
 
   static async syncSettings(settings: AcrylicSettings) {

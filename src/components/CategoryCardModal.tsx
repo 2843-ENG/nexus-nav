@@ -251,74 +251,109 @@ export const CategoryCardModal: React.FC<CategoryCardModalProps> = ({
           </div>
         </div>
 
-        {/* Inline Add Category Bar */}
+        {/* Add New Category Panel */}
         {isAddingNew && (
           <form
             onSubmit={handleCreateCategory}
-            className={`p-3.5 border-b shrink-0 flex flex-wrap items-center gap-2 animate-in slide-in-from-top-2 duration-200 ${
-              darkMode ? 'bg-slate-850 border-slate-800' : 'bg-sky-50/70 border-sky-100'
+            className={`p-4 border-b shrink-0 space-y-3 transition-all animate-in slide-in-from-top-2 duration-200 ${
+              darkMode ? 'bg-slate-850 border-slate-800' : 'bg-sky-50/80 border-sky-100'
             }`}
           >
-            <div className="flex items-center gap-2 flex-1 min-w-[240px]">
-              <select
-                value={newCatIcon}
-                onChange={(e) => setNewCatIcon(e.target.value)}
-                className={`px-2 py-1.5 text-xs rounded-xl border font-medium ${
-                  darkMode
-                    ? 'border-slate-700 bg-slate-800 text-slate-200'
-                    : 'border-slate-300 bg-white text-slate-800'
+            {/* Header label & close */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <FolderPlus className="w-4 h-4 text-sky-500" />
+                <span className={`text-xs font-bold ${darkMode ? 'text-slate-200' : 'text-slate-800'}`}>
+                  添加新分类
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddingNew(false)}
+                className={`p-1 rounded-lg transition-colors cursor-pointer ${
+                  darkMode ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/60'
                 }`}
+                title="取消添加"
               >
-                {AVAILABLE_CATEGORY_ICONS.map((ic) => (
-                  <option key={ic} value={ic}>
-                    {ic}
-                  </option>
-                ))}
-              </select>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
+            {/* Input Row: Icon selector + Category name */}
+            <div className="flex items-center gap-2.5">
+              {/* Icon selector with visual icon preview */}
+              <div className="relative shrink-0">
+                <div
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center text-sky-500 shrink-0 pointer-events-none transition-colors ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200 shadow-2xs'
+                  }`}
+                >
+                  <IconRenderer name={newCatIcon} className="w-4 h-4" />
+                </div>
+                <select
+                  value={newCatIcon}
+                  onChange={(e) => setNewCatIcon(e.target.value)}
+                  className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                  title="选择分类图标"
+                >
+                  {AVAILABLE_CATEGORY_ICONS.map((ic) => (
+                    <option key={ic} value={ic}>
+                      {ic}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Name input */}
               <input
                 type="text"
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
-                placeholder="输入新分类名称..."
-                className={`flex-1 px-3 py-1.5 text-xs rounded-xl border font-medium outline-hidden focus:ring-2 focus:ring-sky-500 ${
+                placeholder="输入新分类名称 (例如: 影音娱乐、开发资源)..."
+                className={`flex-1 min-w-0 px-3.5 py-2 text-xs sm:text-sm rounded-xl border font-medium outline-hidden focus:ring-2 focus:ring-sky-500 transition-all ${
                   darkMode
-                    ? 'border-slate-700 bg-slate-800 text-slate-100 placeholder-slate-500'
-                    : 'border-slate-300 bg-white text-slate-800 placeholder-slate-400'
+                    ? 'border-slate-700 bg-slate-800 text-slate-100 placeholder-slate-500 focus:border-sky-500'
+                    : 'border-slate-300 bg-white text-slate-800 placeholder-slate-400 shadow-2xs focus:border-sky-500'
                 }`}
                 autoFocus
               />
             </div>
 
-            <label className="flex items-center gap-1.5 text-xs cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={newCatPrivate}
-                onChange={(e) => setNewCatPrivate(e.target.checked)}
-                className="rounded accent-amber-500"
-              />
-              <Lock className="w-3 h-3 text-amber-500" />
-              <span className={`text-[11px] font-semibold ${darkMode ? 'text-amber-400' : 'text-amber-600'}`}>
-                仅登录可见
-              </span>
-            </label>
+            {/* Controls Row: Privacy checkbox on left, Action buttons on right */}
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-dashed border-slate-200/50 dark:border-slate-800">
+              <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={newCatPrivate}
+                  onChange={(e) => setNewCatPrivate(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded text-amber-500 accent-amber-500 cursor-pointer"
+                />
+                <div className="flex items-center gap-1">
+                  <Lock className="w-3 h-3 text-amber-500" />
+                  <span className={`text-xs font-semibold ${darkMode ? 'text-amber-400' : 'text-amber-600'}`}>
+                    仅登录可见
+                  </span>
+                </div>
+              </label>
 
-            <div className="flex items-center gap-1.5 ml-auto">
-              <button
-                type="submit"
-                className="px-3 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-bold hover:bg-sky-600 transition-all cursor-pointer shadow-xs active:scale-95"
-              >
-                保存新增
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsAddingNew(false)}
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
-                  darkMode ? 'text-slate-400 hover:bg-slate-800' : 'text-slate-500 hover:bg-slate-200'
-                }`}
-              >
-                取消
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddingNew(false)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                    darkMode ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/60'
+                  }`}
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  disabled={!newCatName.trim()}
+                  className="px-4 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-95"
+                >
+                  保存新增
+                </button>
+              </div>
             </div>
           </form>
         )}
