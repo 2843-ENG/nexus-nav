@@ -227,7 +227,7 @@ export function App() {
   const isDark = !!settings.darkMode;
 
   return (
-    <div className={`relative w-screen h-screen overflow-hidden flex flex-col font-sans select-none ${isDark ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-800'}`}>
+    <div className={`relative w-full h-screen h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col font-sans select-none ${isDark ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-800'}`}>
       {/* 1. Fullscreen Panoramic Background Image ("背景图") */}
       <div
         className="fixed inset-0 z-0 bg-cover bg-center transition-all duration-700 pointer-events-none transform scale-105"
@@ -245,7 +245,7 @@ export function App() {
       )}
 
       {/* 2. Main Content Container matching layout */}
-      <div className="relative z-10 w-full h-full flex flex-col p-3 sm:p-5 lg:p-6 overflow-hidden max-w-[1800px] mx-auto min-h-0">
+      <div className="relative z-10 w-full h-full max-h-full flex flex-col p-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5 lg:p-6 overflow-hidden max-w-[1800px] mx-auto min-h-0">
         {/* Mobile Header Bar (shown on smaller screens) */}
         <div className={`lg:hidden flex items-center justify-between p-2.5 mb-2.5 rounded-2xl backdrop-blur-xl border shadow-md transition-colors ${
           isDark

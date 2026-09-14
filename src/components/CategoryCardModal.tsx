@@ -354,7 +354,7 @@ export const CategoryCardModal: React.FC<CategoryCardModalProps> = ({
               )}
               <div className="flex items-center gap-2.5 mb-2">
                 <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105 ${
+                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105 shrink-0 ${
                     selectedCategoryId === 'all'
                       ? 'bg-sky-500 text-white shadow-xs'
                       : darkMode
@@ -364,8 +364,8 @@ export const CategoryCardModal: React.FC<CategoryCardModalProps> = ({
                 >
                   <Layers className="w-4 h-4" />
                 </div>
-                <div className="min-w-0 flex-1 pr-4">
-                  <span className="block text-sm font-bold truncate">全部收藏</span>
+                <div className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">全部收藏</span>
                 </div>
               </div>
               <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200/20">
@@ -471,34 +471,14 @@ export const CategoryCardModal: React.FC<CategoryCardModalProps> = ({
                 >
                   {/* Selected Badge (when in normal selection mode) */}
                   {isSelected && !isManageMode && (
-                    <div className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-sky-500 text-white flex items-center justify-center shadow-xs">
-                      <Check className="w-3 h-3 stroke-[3]" />
+                    <div className="absolute top-2 right-2 w-4 h-4 rounded-full bg-sky-500 text-white flex items-center justify-center shadow-xs">
+                      <Check className="w-2.5 h-2.5 stroke-[3]" />
                     </div>
                   )}
 
-                  {/* Actions Header on Card (when in manage mode OR on hover) */}
-                  <div className="absolute top-2 right-2 flex items-center gap-1 z-10">
-                    {isManageMode ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={(e) => handleStartEdit(cat, e)}
-                          title="编辑分类名称与图标"
-                          className="w-6 h-6 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-400 hover:text-white flex items-center justify-center transition-all cursor-pointer active:scale-90"
-                        >
-                          <Edit2 className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => handleDelete(cat, e)}
-                          title={`删除分类「${cat.name}」`}
-                          className="w-6 h-6 rounded-lg bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-sm transition-all cursor-pointer active:scale-90"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </>
-                    ) : (
-                      // Subtle hover delete button even outside manage mode for instant convenience
+                  {/* Desktop hover actions (non-intrusive on desktop only) */}
+                  {!isManageMode && (
+                    <div className="absolute top-2 right-2 hidden sm:flex items-center gap-1 z-10">
                       <button
                         type="button"
                         onClick={(e) => handleDelete(cat, e)}
@@ -511,12 +491,12 @@ export const CategoryCardModal: React.FC<CategoryCardModalProps> = ({
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
-                  <div className="flex items-center gap-2.5 mb-2">
+                  <div className="flex items-center gap-2 mb-2 min-w-0">
                     <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105 shrink-0 ${
+                      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105 shrink-0 ${
                         isSelected && !isManageMode
                           ? 'bg-sky-500 text-white shadow-xs'
                           : darkMode
@@ -526,9 +506,11 @@ export const CategoryCardModal: React.FC<CategoryCardModalProps> = ({
                     >
                       <IconRenderer name={cat.iconName} className="w-4 h-4" />
                     </div>
-                    <div className="min-w-0 flex-1 pr-14">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1">
-                        <span className="block text-sm font-bold truncate">{cat.name}</span>
+                        <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 whitespace-normal break-all leading-tight">
+                          {cat.name}
+                        </span>
                         {cat.isPrivate && (
                           <Lock className="w-3 h-3 text-amber-500 shrink-0" title="私密分类" />
                         )}
@@ -536,18 +518,46 @@ export const CategoryCardModal: React.FC<CategoryCardModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200/20">
-                    <span className={`text-[11px] ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                      站点数量
-                    </span>
-                    <span
-                      className={`font-bold tabular-nums ${
-                        isSelected && !isManageMode ? 'text-sky-500' : darkMode ? 'text-slate-300' : 'text-slate-700'
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  </div>
+                  {isManageMode ? (
+                    <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/20 text-xs gap-1">
+                      <span className={`text-[11px] font-semibold tabular-nums ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                        {count} 个站点
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => handleStartEdit(cat, e)}
+                          title="编辑分类名称"
+                          className="px-1.5 py-0.5 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-500 hover:text-white text-[11px] font-bold flex items-center gap-0.5 cursor-pointer active:scale-95 transition-colors"
+                        >
+                          <Edit2 className="w-2.5 h-2.5" />
+                          <span>改名</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDelete(cat, e)}
+                          title={`删除分类「${cat.name}」`}
+                          className="px-1.5 py-0.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-bold flex items-center gap-0.5 cursor-pointer active:scale-95 shadow-xs transition-colors"
+                        >
+                          <Trash2 className="w-2.5 h-2.5" />
+                          <span>删除</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200/20">
+                      <span className={`text-[11px] ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                        站点数量
+                      </span>
+                      <span
+                        className={`font-bold tabular-nums ${
+                          isSelected ? 'text-sky-500' : darkMode ? 'text-slate-300' : 'text-slate-700'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </div>
+                  )}
                 </div>
               );
             })}

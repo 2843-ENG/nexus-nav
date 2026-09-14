@@ -90,6 +90,15 @@ export const AcrylicMainBoard: React.FC<AcrylicMainBoardProps> = ({
         }`}
       />
 
+      {/* Bottom Specular Rim Sheen matching top */}
+      <div
+        className={`absolute inset-x-8 bottom-0 h-[1px] bg-gradient-to-r pointer-events-none ${
+          isDark
+            ? 'from-transparent via-white/10 to-transparent'
+            : 'from-transparent via-white/70 to-transparent'
+        }`}
+      />
+
       {/* Top Header Section with In-Site Search Bar */}
       <div
         className={`p-3.5 sm:p-6 pb-3 sm:pb-4 border-b shrink-0 transition-colors ${
@@ -109,7 +118,7 @@ export const AcrylicMainBoard: React.FC<AcrylicMainBoardProps> = ({
       </div>
 
       {/* Main Content Area (Scrollable) */}
-      <div className="flex-1 overflow-y-auto p-3.5 sm:px-6 sm:py-5 scrollbar-thin scrollbar-thumb-slate-300/40">
+      <div className="flex-1 overflow-y-auto p-3.5 sm:px-6 sm:py-5 pb-8 sm:pb-6 scrollbar-thin scrollbar-thumb-slate-300/40">
         <BookmarkGrid
           bookmarks={filteredBookmarks}
           categories={categories}
