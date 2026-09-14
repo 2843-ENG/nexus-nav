@@ -315,8 +315,16 @@ export const BookmarkGrid: React.FC<BookmarkGridProps> = ({
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
                             try {
-                              const domain = new URL(bm.url).hostname;
-                              target.src = `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
+                              const parsed = new URL(bm.url);
+                              if (!target.dataset.triedFallback) {
+                                target.dataset.triedFallback = '1';
+                                target.src = `${parsed.origin}/favicon.ico`;
+                              } else if (target.dataset.triedFallback === '1') {
+                                target.dataset.triedFallback = '2';
+                                target.src = `https://icons.duckduckgo.com/ip3/${parsed.hostname}.ico`;
+                              } else {
+                                target.style.display = 'none';
+                              }
                             } catch {
                               target.style.display = 'none';
                             }
