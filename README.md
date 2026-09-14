@@ -123,11 +123,14 @@ npm run build
 4. 点击 **保存并部署**。
 
 #### 第三步：在 Cloudflare 网页端绑定 D1 数据库（无需修改代码）
+> 💡 **重要说明**：Cloudflare Pages 如果检测到仓库根目录下存在 `wrangler.toml` 文件，会自动触发「配置即代码」保护，**锁死网页控制台中的「+ 添加」按钮**并提示：*“此项目的绑定在通过 wrangler.toml 进行管理”*。
+> 为此，本项目**已彻底移除了 `wrangler.toml`**，让你可以在 Cloudflare 网页端自由点击「+ 添加」进行绑定！
+
 1. 部署完成后，在 Cloudflare 控制台进入你的 Pages 项目，点击 **设置 (Settings)** -> **函数 (Functions)**。
 2. 找到 **D1 数据库绑定 (D1 Database Bindings)**，点击 **添加绑定**：
    - **变量名称 (Variable name)**：必须填 `DB`（全大写，与 `/functions/api/[[route]].ts` 保持一致）
    - **D1 数据库**：选择你在网页端创建好的 `nav-db`
-3. 无需在代码或 `wrangler.toml` 中硬编码任何数据库 ID，Cloudflare 边缘环境会自动将绑定的 `DB` 注入给接口。重新触发一次部署后，打开你的 Pages 域名即可直接读写 Cloudflare D1！
+3. 绑定保存后，重新触发一次部署（或进入 Deployments 点击 Retry deployment），打开你的 Pages 域名即可直接无缝连通 Cloudflare D1！
 
 ---
 

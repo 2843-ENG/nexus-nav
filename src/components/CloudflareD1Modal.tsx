@@ -390,8 +390,14 @@ CREATE TABLE IF NOT EXISTS settings (
                   <li><strong>D1 Database</strong>：选择你在控制台创建的数据库名称（如 <code className="bg-slate-200 px-1 py-0.5 rounded text-orange-700">nav-db</code>）</li>
                 </ul>
                 <p className="text-[11px] text-slate-500 mt-1.5">
-                  绑定完成后，Cloudflare 边缘运行时会自动将数据库句柄提供给接口，代码与 wrangler.toml 中无需写死任何 ID。
+                  绑定完成后，Cloudflare 边缘运行时会自动将数据库句柄注入接口。
                 </p>
+                <div className="mt-2 p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-800 flex items-start gap-1.5">
+                  <span className="shrink-0 font-bold">💡 提示：</span>
+                  <span>
+                    如果代码仓库中存在 <code>wrangler.toml</code>，Cloudflare 会自动锁定网页端并提示“此项目的绑定在通过 wrangler.toml 进行管理”。本项目已彻底移除 <code>wrangler.toml</code>，部署后 Cloudflare 网页端的“+ 添加”绑定按钮即可正常点击！
+                  </span>
+                </div>
               </div>
 
               {/* Step 4 */}

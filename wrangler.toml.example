@@ -1,0 +1,12 @@
+# 可选参考文件（请勿命名为 wrangler.toml，否则 Cloudflare Pages 网页端的绑定按钮会被锁定变灰）
+# 若使用 Cloudflare 网页端绑定，直接在 Dashboard 设置即可，无需此文件。
+
+name = "acrylic-glass-nav"
+pages_build_output_dir = "./dist"
+compatibility_date = "2024-09-01"
+
+# 仅当使用 wrangler 命令行部署并希望代码化管理时才需要：
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "nav-db"
+# database_id = "your-database-id"
