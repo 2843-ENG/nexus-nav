@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Category } from '../types';
-import { IconRenderer, AVAILABLE_CATEGORY_ICONS } from './IconRenderer';
+import { IconRenderer } from './IconRenderer';
+import { IconPicker } from './IconPicker';
 import { Layers, Plus, Trash2, Edit2, Check, X, Lock } from 'lucide-react';
 
 interface CategoryModalProps {
@@ -126,19 +127,13 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                 {isEditing ? (
                   <div className="flex flex-col gap-2 flex-1 mr-2">
                     <div className="flex items-center gap-2">
-                      <select
+                      <IconPicker
                         value={editIcon}
-                        onChange={(e) => setEditIcon(e.target.value)}
-                        className={`px-2 py-1 text-xs rounded-lg border ${
-                          darkMode ? 'border-slate-700 bg-slate-800 text-slate-100' : 'border-slate-300 bg-white text-slate-800'
-                        }`}
-                      >
-                        {AVAILABLE_CATEGORY_ICONS.map((ic) => (
-                          <option key={ic} value={ic}>
-                            {ic}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setEditIcon}
+                        darkMode={darkMode}
+                        compact
+                        placement="top"
+                      />
                       <input
                         type="text"
                         value={editName}
@@ -239,26 +234,15 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
             添加新分类
           </label>
           <div className="flex flex-col sm:flex-row gap-2">
-            {/* Icon Picker preview */}
-            <div className="flex items-center gap-2">
-              <div className={`w-9 h-9 rounded-xl border flex items-center justify-center text-sky-500 shrink-0 ${
-                darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-100 border-slate-200'
-              }`}>
-                <IconRenderer name={selectedIcon} className="w-4 h-4" />
-              </div>
-              <select
+            {/* Icon Picker */}
+            <div className="flex items-center shrink-0">
+              <IconPicker
                 value={selectedIcon}
-                onChange={(e) => setSelectedIcon(e.target.value)}
-                className={`px-2.5 py-2 text-xs rounded-xl border cursor-pointer ${
-                  darkMode ? 'border-slate-700 bg-slate-800 text-slate-100' : 'border-slate-200 bg-white text-slate-700'
-                }`}
-              >
-                {AVAILABLE_CATEGORY_ICONS.map((ic) => (
-                  <option key={ic} value={ic}>
-                    {ic} 图标
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedIcon}
+                darkMode={darkMode}
+                placement="top"
+                showLabel
+              />
             </div>
 
             <input

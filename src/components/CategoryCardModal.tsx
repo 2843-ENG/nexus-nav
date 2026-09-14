@@ -12,7 +12,8 @@ import {
   CheckCircle2,
   FolderPlus,
 } from 'lucide-react';
-import { IconRenderer, AVAILABLE_CATEGORY_ICONS } from './IconRenderer';
+import { IconRenderer } from './IconRenderer';
+import { IconPicker } from './IconPicker';
 
 interface CategoryCardModalProps {
   isOpen: boolean;
@@ -281,27 +282,15 @@ export const CategoryCardModal: React.FC<CategoryCardModalProps> = ({
 
             {/* Input Row: Icon selector + Category name */}
             <div className="flex items-center gap-2.5">
-              {/* Icon selector with visual icon preview */}
-              <div className="relative shrink-0">
-                <div
-                  className={`w-9 h-9 rounded-xl border flex items-center justify-center text-sky-500 shrink-0 pointer-events-none transition-colors ${
-                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200 shadow-2xs'
-                  }`}
-                >
-                  <IconRenderer name={newCatIcon} className="w-4 h-4" />
-                </div>
-                <select
+              {/* Icon selector */}
+              <div className="shrink-0">
+                <IconPicker
                   value={newCatIcon}
-                  onChange={(e) => setNewCatIcon(e.target.value)}
-                  className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-                  title="选择分类图标"
-                >
-                  {AVAILABLE_CATEGORY_ICONS.map((ic) => (
-                    <option key={ic} value={ic}>
-                      {ic}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setNewCatIcon}
+                  darkMode={darkMode}
+                  placement="bottom"
+                  showLabel
+                />
               </div>
 
               {/* Name input */}
@@ -428,19 +417,13 @@ export const CategoryCardModal: React.FC<CategoryCardModalProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <select
+                      <IconPicker
                         value={editIcon}
-                        onChange={(e) => setEditIcon(e.target.value)}
-                        className={`p-1 text-xs rounded-lg border ${
-                          darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-slate-50 border-slate-300'
-                        }`}
-                      >
-                        {AVAILABLE_CATEGORY_ICONS.map((ic) => (
-                          <option key={ic} value={ic}>
-                            {ic}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setEditIcon}
+                        darkMode={darkMode}
+                        compact
+                        placement="bottom"
+                      />
                       <input
                         type="text"
                         value={editName}
