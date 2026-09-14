@@ -25,6 +25,7 @@ import {
   X,
   Database,
 } from 'lucide-react';
+import { IconRenderer } from './IconRenderer';
 
 interface AcrylicSidebarProps {
   categories: Category[];
@@ -44,30 +45,6 @@ interface AcrylicSidebarProps {
   isMobileDrawer?: boolean;
   onCloseMobileDrawer?: () => void;
 }
-
-const IconRenderer: React.FC<{ name: string; className?: string }> = ({ name, className = 'w-4 h-4' }) => {
-  switch (name.toLowerCase()) {
-    case 'star':
-      return <Star className={className} />;
-    case 'code2':
-    case 'code':
-      return <Code2 className={className} />;
-    case 'sparkles':
-      return <Sparkles className={className} />;
-    case 'palette':
-      return <Palette className={className} />;
-    case 'briefcase':
-      return <Briefcase className={className} />;
-    case 'coffee':
-      return <Coffee className={className} />;
-    case 'compass':
-      return <Compass className={className} />;
-    case 'bookmark':
-      return <Bookmark className={className} />;
-    default:
-      return <Hash className={className} />;
-  }
-};
 
 export const AcrylicSidebar: React.FC<AcrylicSidebarProps> = ({
   categories,

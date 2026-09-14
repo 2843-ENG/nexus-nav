@@ -8,9 +8,32 @@ interface IconRendererProps {
 }
 
 export const IconRenderer: React.FC<IconRendererProps> = ({ name, className = 'w-4 h-4', size }) => {
-  // Try exact match or match from Lucide
-  const IconComponent = (Icons as Record<string, React.ElementType>)[name] || Icons.Folder;
-  return <IconComponent className={className} size={size} />;
+  if (!name) {
+    return <Icons.Folder className={className} size={size} />;
+  }
+
+  // 1. Direct match
+  const iconsMap = Icons as unknown as Record<string, React.ElementType>;
+  let IconComponent = iconsMap[name];
+
+  // 2. Capitalized match (e.g., "folder" -> "Folder", "globe" -> "Globe")
+  if (!IconComponent && typeof name === 'string' && name.length > 0) {
+    const capitalized = name.charAt(0).toUpperCase() + name.slice(1);
+    IconComponent = iconsMap[capitalized];
+  }
+
+  // 3. Case-insensitive search across available icons
+  if (!IconComponent && typeof name === 'string') {
+    const lower = name.toLowerCase();
+    const matchedKey = Object.keys(Icons).find((k) => k.toLowerCase() === lower);
+    if (matchedKey) {
+      IconComponent = iconsMap[matchedKey];
+    }
+  }
+
+  // Fallback icon
+  const FinalIcon = IconComponent || Icons.Folder;
+  return <FinalIcon className={className} size={size} />;
 };
 
 export interface IconMeta {

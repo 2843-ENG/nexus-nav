@@ -11,6 +11,7 @@ import {
   Globe,
   Layers
 } from 'lucide-react';
+import { IconRenderer } from './IconRenderer';
 
 interface BookmarkGridProps {
   bookmarks: Bookmark[];
@@ -130,6 +131,8 @@ export const BookmarkGrid: React.FC<BookmarkGridProps> = ({
     return categories.find((c) => c.id === catId)?.name || '其它';
   };
 
+  const currentCategory = categories.find((c) => c.name === activeCategoryName);
+
   return (
     <div className="w-full flex flex-col flex-1">
       {/* Category Header Row */}
@@ -139,7 +142,16 @@ export const BookmarkGrid: React.FC<BookmarkGridProps> = ({
         }`}
       >
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {currentCategory && !searchKeyword && (
+              <div
+                className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${
+                  isDark ? 'bg-sky-500/20 text-sky-400' : 'bg-sky-100/80 text-sky-600'
+                }`}
+              >
+                <IconRenderer name={currentCategory.iconName} className="w-4 h-4" />
+              </div>
+            )}
             <h2
               className={`text-lg sm:text-xl font-bold tracking-tight truncate ${
                 isDark ? 'text-slate-100' : 'text-slate-800'
