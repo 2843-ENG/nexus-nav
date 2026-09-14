@@ -156,31 +156,6 @@ export const BookmarkGrid: React.FC<BookmarkGridProps> = ({
             >
               {displayedBookmarks.length} 个站点
             </span>
-
-            {/* Storage Mode Indicator Badge (本地模式 vs Cloudflare D1 数据库模式) */}
-            <button
-              id="btn-header-storage-mode"
-              type="button"
-              onClick={onOpenCloudflareModal}
-              title={isD1Connected ? '当前为 Cloudflare D1 数据库模式 (云端实时同步已生效，点击查看详情)' : '当前为本地存储模式 (数据仅保存在浏览器，点击查看如何绑定 D1 数据库)'}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold cursor-pointer border transition-all active:scale-95 whitespace-nowrap ${
-                isD1Connected
-                  ? isDark
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
-                    : 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
-                  : isDark
-                  ? 'bg-amber-500/15 text-amber-300 border-amber-500/30 hover:bg-amber-500/25'
-                  : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-              }`}
-            >
-              <span className="relative flex h-2 w-2 shrink-0">
-                {isD1Connected && (
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                )}
-                <span className={`relative inline-flex rounded-full h-2 w-2 ${isD1Connected ? 'bg-emerald-500' : 'bg-amber-400'}`} />
-              </span>
-              <span>{isD1Connected ? 'Cloudflare D1 数据库模式' : '本地离线模式'}</span>
-            </button>
           </div>
           <p className={`text-xs mt-0.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             {searchKeyword ? '实时站内搜索匹配结果，点击直接直达' : '点击卡片直达网址，按需快捷管理'}

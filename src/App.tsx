@@ -106,7 +106,15 @@ export function App() {
     if (selectedCategoryId === id) {
       setSelectedCategoryId('all');
     }
+    // Re-assign any bookmarks in this category to fallback category
+    const fallbackId = updated[0]?.id || 'fav';
+    const updatedBookmarks = bookmarks.map((b) =>
+      b.categoryId === id ? { ...b, categoryId: fallbackId } : b
+    );
+    setBookmarks(updatedBookmarks);
     await StorageService.saveCategories(updated);
+    await StorageService.saveBookmarks(updatedBookmarks);
+    await StorageService.deleteD1Category(id);
   };
 
   // 4. Bookmark actions
@@ -270,23 +278,6 @@ export function App() {
 
           {/* Center/Right quick action buttons */}
           <div className="flex items-center gap-1.5">
-            {/* Quick Add Bookmark button on mobile */}
-            <button
-              onClick={() => {
-                if (!isUnlocked) {
-                  setIsAuthModalOpen(true);
-                } else {
-                  setEditingBookmark(null);
-                  setIsBookmarkModalOpen(true);
-                }
-              }}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
-              title="添加网址"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">添加</span>
-            </button>
-
             {/* Lock status */}
             <button
               onClick={() => setIsAuthModalOpen(true)}
@@ -533,6 +524,10 @@ export function App() {
         totalBookmarksCount={visibleBookmarks.length}
         darkMode={isDark}
         isUnlocked={isUnlocked}
+        onDeleteCategory={handleDeleteCategory}
+        onAddCategory={handleAddCategory}
+        onUpdateCategory={handleUpdateCategory}
+        onOpenAuthModal={() => setIsAuthModalOpen(true)}
         onOpenCategoryManager={() => {
           setIsCategoryCardModalOpen(false);
           if (!isUnlocked) {

@@ -257,8 +257,15 @@ export const onRequest: any = async (context: {
     // 6. DELETE /api/categories/:id
     if (request.method === 'DELETE' && path.startsWith('categories/')) {
       const id = path.split('/')[1];
+      // Reassign bookmarks in this category to first remaining category so they are preserved
+      try {
+        const firstCat = await env.DB.prepare('SELECT id FROM categories WHERE id != ? ORDER BY sort_order ASC LIMIT 1').bind(id).first();
+        const fallbackId = firstCat?.id ? String(firstCat.id) : 'fav';
+        await env.DB.prepare('UPDATE bookmarks SET category_id = ? WHERE category_id = ?').bind(fallbackId, id).run();
+      } catch (err) {
+        console.warn('Could not reassign bookmarks:', err);
+      }
       await env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id).run();
-      await env.DB.prepare('DELETE FROM bookmarks WHERE category_id = ?').bind(id).run();
       return new Response(JSON.stringify({ status: 'ok', deletedId: id }), { headers: corsHeaders });
     }
 
@@ -286,6 +293,17 @@ export const onRequest: any = async (context: {
     // 8. POST /api/sync - full bulk sync from client to D1
     if (request.method === 'POST' && path === 'sync') {
       const { categories = [], bookmarks = [], settings = {} } = await request.json() as any;
+
+      // Delete categories that no longer exist in client
+      if (Array.isArray(categories) && categories.length > 0) {
+        try {
+          const catIds = categories.map((c: any) => c.id);
+          const placeholders = catIds.map(() => '?').join(',');
+          await env.DB.prepare(`DELETE FROM categories WHERE id NOT IN (${placeholders})`).bind(...catIds).run();
+        } catch (catDeleteErr) {
+          console.warn('Category cleanup during sync:', catDeleteErr);
+        }
+      }
 
       // Batch insert categories
       for (const cat of categories) {
