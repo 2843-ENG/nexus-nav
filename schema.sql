@@ -42,12 +42,3 @@ CREATE TABLE IF NOT EXISTS admin_auth (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
-
--- Seed initial categories if empty
-INSERT OR IGNORE INTO categories (id, name, icon_name, sort_order, created_at) VALUES 
-('fav', '常用推荐', 'Star', 1, 1700000000),
-('dev', '开发编程', 'Code2', 2, 1700000001),
-('ai', '人工智能', 'Sparkles', 3, 1700000002),
-('design', '设计灵感', 'Palette', 4, 1700000003),
-('office', '效率办公', 'Briefcase', 5, 1700000004),
-('media', '摸鱼资讯', 'Coffee', 6, 1700000005);
