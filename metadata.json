@@ -1,0 +1,6 @@
+{
+  "name": "Acrylic Glass Navigation",
+  "description": "A light-mode acrylic glass navigation and startpage supporting custom wallpapers, adjustable acrylic transparency, and Cloudflare Pages & D1 database storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

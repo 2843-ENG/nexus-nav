@@ -1,0 +1,371 @@
+import { Bookmark, Category, AcrylicSettings } from '../types';
+import { DEFAULT_BOOKMARKS, DEFAULT_CATEGORIES, DEFAULT_SETTINGS } from '../data/defaultData';
+
+const STORAGE_KEYS = {
+  BOOKMARKS: 'acrylic_nav_bookmarks_v1',
+  CATEGORIES: 'acrylic_nav_categories_v1',
+  SETTINGS: 'acrylic_nav_settings_v1',
+  D1_STATUS: 'acrylic_nav_d1_status_v1',
+};
+
+export interface StorageData {
+  categories: Category[];
+  bookmarks: Bookmark[];
+  settings: AcrylicSettings;
+  isCloudflareD1Active: boolean;
+  d1StatusMessage: string;
+}
+
+export class StorageService {
+  private static isD1Connected = false;
+
+  // Initial load: tries Cloudflare D1 first, falls back to localStorage, then default seeds
+  static async loadAllData(): Promise<StorageData> {
+    let categories: Category[] = [];
+    let bookmarks: Bookmark[] = [];
+    let settings: AcrylicSettings = { ...DEFAULT_SETTINGS };
+    let isCloudflareD1Active = false;
+    let d1StatusMessage = '本地存储模式 (随时可一键部署至 Cloudflare Pages + D1)';
+
+    // 1. Try fetching from Cloudflare Pages API
+    try {
+      const response = await fetch('/api/data', {
+        headers: { Accept: 'application/json' },
+      });
+      if (response.ok) {
+        const json = await response.json();
+        if (json?.status === 'ok' && json?.data) {
+          isCloudflareD1Active = true;
+          this.isD1Connected = true;
+          d1StatusMessage = 'Cloudflare D1 数据库已成功连接并同步！';
+
+          if (Array.isArray(json.data.categories) && json.data.categories.length > 0) {
+            categories = json.data.categories;
+          }
+          if (Array.isArray(json.data.bookmarks) && json.data.bookmarks.length > 0) {
+            bookmarks = json.data.bookmarks;
+          }
+          if (json.data.settings && Object.keys(json.data.settings).length > 0) {
+            settings = { ...DEFAULT_SETTINGS, ...json.data.settings };
+          }
+        }
+      }
+    } catch {
+      // Running locally in Vite or no D1 endpoint yet
+      isCloudflareD1Active = false;
+      this.isD1Connected = false;
+    }
+
+    // 2. If not from D1, check localStorage
+    if (!isCloudflareD1Active) {
+      try {
+        const localCats = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
+        if (localCats) {
+          categories = JSON.parse(localCats);
+        }
+      } catch (e) {
+        console.warn('Failed to parse local categories', e);
+      }
+
+      try {
+        const localBms = localStorage.getItem(STORAGE_KEYS.BOOKMARKS);
+        if (localBms) {
+          bookmarks = JSON.parse(localBms);
+        }
+      } catch (e) {
+        console.warn('Failed to parse local bookmarks', e);
+      }
+
+      try {
+        const localSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+        if (localSettings) {
+          settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localSettings) };
+        }
+      } catch (e) {
+        console.warn('Failed to parse local settings', e);
+      }
+    }
+
+    // 3. Fallbacks to default initial seeds if empty
+    if (!categories || categories.length === 0) {
+      categories = [...DEFAULT_CATEGORIES];
+      this.saveLocalCategories(categories);
+    }
+    if (!bookmarks || bookmarks.length === 0) {
+      bookmarks = [...DEFAULT_BOOKMARKS];
+      this.saveLocalBookmarks(bookmarks);
+    }
+
+    return {
+      categories,
+      bookmarks,
+      settings,
+      isCloudflareD1Active,
+      d1StatusMessage,
+    };
+  }
+
+  static async checkD1Status(): Promise<boolean> {
+    try {
+      const res = await fetch('/api/data', { method: 'HEAD' });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  static async getCategories(): Promise<Category[] | null> {
+    try {
+      const local = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
+      return local ? JSON.parse(local) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  static async getBookmarks(): Promise<Bookmark[] | null> {
+    try {
+      const local = localStorage.getItem(STORAGE_KEYS.BOOKMARKS);
+      return local ? JSON.parse(local) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  static async getSettings(): Promise<AcrylicSettings | null> {
+    try {
+      const local = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+      return local ? JSON.parse(local) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  static async saveCategories(categories: Category[]) {
+    this.saveLocalCategories(categories);
+    if (this.isD1Connected) {
+      for (const cat of categories) {
+        this.syncCategory(cat);
+      }
+    }
+  }
+
+  static async saveBookmarks(bookmarks: Bookmark[]) {
+    this.saveLocalBookmarks(bookmarks);
+    if (this.isD1Connected) {
+      for (const bm of bookmarks) {
+        this.syncBookmark(bm);
+      }
+    }
+  }
+
+  static async saveSettings(settings: AcrylicSettings) {
+    this.saveLocalSettings(settings);
+    if (this.isD1Connected) {
+      this.syncSettings(settings);
+    }
+  }
+
+  // Local storage helpers
+  static saveLocalBookmarks(bookmarks: Bookmark[]) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.BOOKMARKS, JSON.stringify(bookmarks));
+    } catch (e) {
+      console.warn('LocalStorage bookmarks write failed', e);
+    }
+  }
+
+  static saveLocalCategories(categories: Category[]) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
+    } catch (e) {
+      console.warn('LocalStorage categories write failed', e);
+    }
+  }
+
+  static saveLocalSettings(settings: AcrylicSettings) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+    } catch (e) {
+      console.warn('LocalStorage settings write failed', e);
+    }
+  }
+
+  // Async sync to D1 if connected
+  static async syncBookmark(bookmark: Bookmark) {
+    if (!this.isD1Connected) return;
+    try {
+      await fetch('/api/bookmarks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bookmark),
+      });
+    } catch (e) {
+      console.warn('D1 bookmark sync failed', e);
+    }
+  }
+
+  static async deleteD1Bookmark(id: string) {
+    if (!this.isD1Connected) return;
+    try {
+      await fetch(`/api/bookmarks/${id}`, { method: 'DELETE' });
+    } catch (e) {
+      console.warn('D1 bookmark delete failed', e);
+    }
+  }
+
+  static async syncCategory(category: Category) {
+    if (!this.isD1Connected) return;
+    try {
+      await fetch('/api/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(category),
+      });
+    } catch (e) {
+      console.warn('D1 category sync failed', e);
+    }
+  }
+
+  static async deleteD1Category(id: string) {
+    if (!this.isD1Connected) return;
+    try {
+      await fetch(`/api/categories/${id}`, { method: 'DELETE' });
+    } catch (e) {
+      console.warn('D1 category delete failed', e);
+    }
+  }
+
+  static async syncSettings(settings: AcrylicSettings) {
+    if (!this.isD1Connected) return;
+    try {
+      await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings),
+      });
+    } catch (e) {
+      console.warn('D1 settings sync failed', e);
+    }
+  }
+
+  // Manual Bulk Sync
+  static async bulkSyncToD1(
+    categories: Category[],
+    bookmarks: Bookmark[],
+    settings: AcrylicSettings
+  ): Promise<{ success: boolean; message: string }> {
+    try {
+      const res = await fetch('/api/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ categories, bookmarks, settings }),
+      });
+      const data = await res.json();
+      if (res.ok && data.status === 'ok') {
+        this.isD1Connected = true;
+        return { success: true, message: '数据已全部成功同步至 Cloudflare D1 数据库！' };
+      }
+      return {
+        success: false,
+        message: data.message || '连接 Cloudflare D1 失败，请确认 Pages 环境变量已绑定 D1 数据库 (名称: DB)',
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        message: '无法连接到 /api/sync，当前处于本地开发或静态预览环境。部署到 Cloudflare Pages 后即可直接连接 D1！',
+      };
+    }
+  }
+
+  // Generate D1 Migration SQL script with current data
+  static generateD1Sql(categories: Category[], bookmarks: Bookmark[], settings: AcrylicSettings): string {
+    const lines: string[] = [
+      '-- Cloudflare D1 完整建表与数据导入脚本',
+      '-- 可在 Cloudflare 控制台 D1 > Console 直接粘贴执行',
+      '',
+      'CREATE TABLE IF NOT EXISTS categories (',
+      '  id TEXT PRIMARY KEY,',
+      '  name TEXT NOT NULL,',
+      '  icon_name TEXT DEFAULT \'Folder\',',
+      '  sort_order INTEGER DEFAULT 0,',
+      '  is_private INTEGER DEFAULT 0,',
+      '  created_at INTEGER NOT NULL',
+      ');',
+      '',
+      'CREATE TABLE IF NOT EXISTS bookmarks (',
+      '  id TEXT PRIMARY KEY,',
+      '  title TEXT NOT NULL,',
+      '  url TEXT NOT NULL,',
+      '  description TEXT DEFAULT \'\',',
+      '  category_id TEXT NOT NULL,',
+      '  icon TEXT DEFAULT \'\',',
+      '  is_pinned INTEGER DEFAULT 0,',
+      '  clicks INTEGER DEFAULT 0,',
+      '  tags TEXT DEFAULT \'[]\',',
+      '  created_at INTEGER NOT NULL',
+      ');',
+      '',
+      'CREATE TABLE IF NOT EXISTS settings (',
+      '  key TEXT PRIMARY KEY,',
+      '  value TEXT NOT NULL,',
+      '  updated_at INTEGER NOT NULL',
+      ');',
+      '',
+      '-- 清理历史并写入当前数据',
+      'DELETE FROM categories;',
+      'DELETE FROM bookmarks;',
+      'DELETE FROM settings;',
+      '',
+    ];
+
+    // Categories
+    for (const cat of categories) {
+      const name = cat.name.replace(/'/g, "''");
+      const icon = (cat.iconName || 'Folder').replace(/'/g, "''");
+      const isPriv = cat.isPrivate ? 1 : 0;
+      lines.push(
+        `INSERT INTO categories (id, name, icon_name, sort_order, is_private, created_at) VALUES ('${cat.id}', '${name}', '${icon}', ${cat.sortOrder}, ${isPriv}, ${Date.now()});`
+      );
+    }
+    lines.push('');
+
+    // Bookmarks
+    for (const bm of bookmarks) {
+      const title = bm.title.replace(/'/g, "''");
+      const url = bm.url.replace(/'/g, "''");
+      const desc = (bm.description || '').replace(/'/g, "''");
+      const icon = (bm.icon || '').replace(/'/g, "''");
+      const tags = JSON.stringify(bm.tags || []).replace(/'/g, "''");
+      lines.push(
+        `INSERT INTO bookmarks (id, title, url, description, category_id, icon, is_pinned, clicks, tags, created_at) VALUES ('${bm.id}', '${title}', '${url}', '${desc}', '${bm.categoryId}', '${icon}', ${bm.isPinned ? 1 : 0}, ${bm.clicks || 0}, '${tags}', ${bm.createdAt || Date.now()});`
+      );
+    }
+    lines.push('');
+
+    // Settings
+    for (const [key, val] of Object.entries(settings)) {
+      const valStr = JSON.stringify(val).replace(/'/g, "''");
+      lines.push(
+        `INSERT INTO settings (key, value, updated_at) VALUES ('${key}', '${valStr}', ${Date.now()});`
+      );
+    }
+
+    return lines.join('\n');
+  }
+
+  // Export JSON backup
+  static exportJson(categories: Category[], bookmarks: Bookmark[], settings: AcrylicSettings): string {
+    return JSON.stringify(
+      {
+        version: '1.0',
+        exportedAt: new Date().toISOString(),
+        categories,
+        bookmarks,
+        settings,
+      },
+      null,
+      2
+    );
+  }
+}

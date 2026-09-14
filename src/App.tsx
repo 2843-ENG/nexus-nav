@@ -1,0 +1,550 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Bookmark, Category, AcrylicSettings } from './types';
+import { StorageService } from './services/storage';
+import { AcrylicSidebar } from './components/AcrylicSidebar';
+import { AcrylicMainBoard } from './components/AcrylicMainBoard';
+import { AcrylicCustomizerModal } from './components/AcrylicCustomizerModal';
+import { WallpaperModal } from './components/WallpaperModal';
+import { BookmarkModal } from './components/BookmarkModal';
+import { CategoryModal } from './components/CategoryModal';
+import { CategoryCardModal } from './components/CategoryCardModal';
+import { CloudflareD1Modal } from './components/CloudflareD1Modal';
+import { AuthModal } from './components/AuthModal';
+import { DEFAULT_CATEGORIES, DEFAULT_BOOKMARKS, DEFAULT_SETTINGS } from './data/defaultData';
+import { Layers, Image as ImageIcon, Sliders, Sun, Moon, Lock, Unlock, Plus, Sparkles } from 'lucide-react';
+
+export function App() {
+  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>(DEFAULT_BOOKMARKS);
+  const [settings, setSettings] = useState<AcrylicSettings>(DEFAULT_SETTINGS);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
+  const [searchTagFilter, setSearchTagFilter] = useState<string | null>(null);
+
+  // Auth & Lock state
+  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
+  // Modal open states
+  const [isAcrylicModalOpen, setIsAcrylicModalOpen] = useState(false);
+  const [isWallpaperModalOpen, setIsWallpaperModalOpen] = useState(false);
+  const [isBookmarkModalOpen, setIsBookmarkModalOpen] = useState(false);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [isCategoryCardModalOpen, setIsCategoryCardModalOpen] = useState(false);
+  const [isCloudflareModalOpen, setIsCloudflareModalOpen] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  // Active editing bookmark
+  const [editingBookmark, setEditingBookmark] = useState<Bookmark | null>(null);
+
+  // D1 connection status state
+  const [isD1Connected, setIsD1Connected] = useState(false);
+  const [d1StatusMessage, setD1StatusMessage] = useState('初始化存储层...');
+
+  // 1. Initial Data Loading (from Cloudflare D1 or local IndexedDB fallback)
+  const loadInitialData = useCallback(async () => {
+    try {
+      const isOnline = await StorageService.checkD1Status();
+      setIsD1Connected(isOnline);
+      setD1StatusMessage(isOnline ? '已连接 Cloudflare D1' : '当前使用客户端本地离线存储');
+
+      const loadedCats = await StorageService.getCategories();
+      const loadedBms = await StorageService.getBookmarks();
+      const loadedSettings = await StorageService.getSettings();
+
+      if (loadedCats && loadedCats.length > 0) {
+        setCategories(loadedCats);
+      }
+      if (loadedBms && loadedBms.length > 0) {
+        setBookmarks(loadedBms);
+      }
+      if (loadedSettings) {
+        setSettings(loadedSettings);
+      }
+    } catch (err) {
+      console.error('Failed loading data from storage:', err);
+      setD1StatusMessage('存储层已就绪 (本地模式)');
+    }
+  }, []);
+
+  useEffect(() => {
+    loadInitialData();
+  }, [loadInitialData]);
+
+  // Sync settings to <html> class for tailwind dark mode if needed
+  useEffect(() => {
+    if (settings.darkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [settings.darkMode]);
+
+  // 2. Settings updater
+  const handleUpdateSettings = async (newSettings: Partial<AcrylicSettings>) => {
+    const updated = { ...settings, ...newSettings };
+    setSettings(updated);
+    await StorageService.saveSettings(updated);
+  };
+
+  const handleToggleDarkMode = () => {
+    handleUpdateSettings({ darkMode: !settings.darkMode });
+  };
+
+  // 3. Category actions
+  const handleAddCategory = async (cat: Category) => {
+    const updated = [...categories, cat];
+    setCategories(updated);
+    await StorageService.saveCategories(updated);
+  };
+
+  const handleUpdateCategory = async (cat: Category) => {
+    const updated = categories.map((c) => (c.id === cat.id ? cat : c));
+    setCategories(updated);
+    await StorageService.saveCategories(updated);
+  };
+
+  const handleDeleteCategory = async (id: string) => {
+    const updated = categories.filter((c) => c.id !== id);
+    setCategories(updated);
+    if (selectedCategoryId === id) {
+      setSelectedCategoryId('all');
+    }
+    await StorageService.saveCategories(updated);
+  };
+
+  // 4. Bookmark actions
+  const handleSaveBookmark = async (bookmark: Bookmark) => {
+    const existingIndex = bookmarks.findIndex((b) => b.id === bookmark.id);
+    let updated: Bookmark[];
+    if (existingIndex >= 0) {
+      updated = [...bookmarks];
+      updated[existingIndex] = bookmark;
+    } else {
+      updated = [bookmark, ...bookmarks];
+    }
+    setBookmarks(updated);
+    await StorageService.saveBookmarks(updated);
+  };
+
+  const handleDeleteBookmark = async (id: string) => {
+    const updated = bookmarks.filter((b) => b.id !== id);
+    setBookmarks(updated);
+    await StorageService.saveBookmarks(updated);
+  };
+
+  const handleTogglePin = async (bm: Bookmark) => {
+    const updated = bookmarks.map((b) =>
+      b.id === bm.id ? { ...b, isPinned: !b.isPinned } : b
+    );
+    setBookmarks(updated);
+    await StorageService.saveBookmarks(updated);
+  };
+
+  const handleOpenBookmark = async (bm: Bookmark) => {
+    // Open in new tab
+    window.open(bm.url, '_blank', 'noopener,noreferrer');
+  };
+
+  // 5. Bulk Data imported (from JSON backup or D1 sync)
+  const handleDataImported = async (data: {
+    categories: Category[];
+    bookmarks: Bookmark[];
+    settings: AcrylicSettings;
+  }) => {
+    setCategories(data.categories);
+    setBookmarks(data.bookmarks);
+    setSettings(data.settings);
+    await StorageService.saveCategories(data.categories);
+    await StorageService.saveBookmarks(data.bookmarks);
+    await StorageService.saveSettings(data.settings);
+  };
+
+  // Auth & Lock Logic
+  const handleUnlock = useCallback(
+    (inputPwd: string) => {
+      if (settings.adminPassword && inputPwd === settings.adminPassword) {
+        setIsUnlocked(true);
+        return true;
+      }
+      return false;
+    },
+    [settings.adminPassword]
+  );
+
+  const handleSetPassword = useCallback(
+    async (newPassword: string) => {
+      const updated = { ...settings, adminPassword: newPassword };
+      setSettings(updated);
+      await StorageService.saveSettings(updated);
+      setIsUnlocked(true);
+    },
+    [settings]
+  );
+
+  const handleLock = useCallback(() => {
+    setIsUnlocked(false);
+  }, []);
+
+  // Filter categories and bookmarks based on auth state
+  const visibleCategories = useMemo(() => {
+    return isUnlocked ? categories : categories.filter((c) => !c.isPrivate);
+  }, [categories, isUnlocked]);
+
+  const privateCategoryIds = useMemo(() => {
+    return new Set(categories.filter((c) => c.isPrivate).map((c) => c.id));
+  }, [categories]);
+
+  const visibleBookmarks = useMemo(() => {
+    if (isUnlocked) return bookmarks;
+    return bookmarks.filter((b) => !privateCategoryIds.has(b.categoryId));
+  }, [bookmarks, isUnlocked, privateCategoryIds]);
+
+  // Reset selected category to 'all' if active category becomes hidden
+  useEffect(() => {
+    if (!isUnlocked && selectedCategoryId !== 'all') {
+      const activeCat = categories.find((c) => c.id === selectedCategoryId);
+      if (activeCat?.isPrivate) {
+        setSelectedCategoryId('all');
+      }
+    }
+  }, [isUnlocked, selectedCategoryId, categories]);
+
+  // 6. Compute counts per category
+  const bookmarkCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const b of visibleBookmarks) {
+      counts[b.categoryId] = (counts[b.categoryId] || 0) + 1;
+    }
+    return counts;
+  }, [visibleBookmarks]);
+
+  const isDark = !!settings.darkMode;
+
+  return (
+    <div className={`relative w-screen h-screen overflow-hidden flex flex-col font-sans select-none ${isDark ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-800'}`}>
+      {/* 1. Fullscreen Panoramic Background Image ("背景图") */}
+      <div
+        className="fixed inset-0 z-0 bg-cover bg-center transition-all duration-700 pointer-events-none transform scale-105"
+        style={{
+          backgroundImage: `url("${settings.backgroundUrl}")`,
+          filter: `blur(${settings.backgroundBlur}px) brightness(${settings.backgroundBrightness}%)`,
+        }}
+      />
+
+      {/* Subtle Ambient Light or Dark Tint Gradients */}
+      {isDark ? (
+        <div className="fixed inset-0 z-0 bg-slate-950/50 backdrop-contrast-125 transition-opacity duration-500 pointer-events-none" />
+      ) : (
+        <div className="fixed inset-0 z-0 bg-gradient-to-t from-white/30 via-transparent to-white/20 pointer-events-none" />
+      )}
+
+      {/* 2. Main Content Container matching layout */}
+      <div className="relative z-10 w-full h-full flex flex-col p-3 sm:p-5 lg:p-6 overflow-hidden max-w-[1800px] mx-auto min-h-0">
+        {/* Mobile Header Bar (shown on smaller screens) */}
+        <div className={`lg:hidden flex items-center justify-between p-2.5 mb-2.5 rounded-2xl backdrop-blur-xl border shadow-md transition-colors ${
+          isDark
+            ? 'bg-slate-900/85 border-slate-700/80 text-slate-100'
+            : 'bg-white/85 border-white/90 text-slate-800'
+        }`}>
+          {/* Brand header on mobile top bar */}
+          <button
+            onClick={() => setIsCategoryCardModalOpen(true)}
+            className="flex items-center gap-2 px-2.5 py-1 rounded-xl text-xs font-bold cursor-pointer transition-all active:scale-95"
+            title="点击打开分类选择菜单"
+          >
+            <div className="w-7 h-7 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 flex items-center justify-center text-white shadow-xs">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <span className="font-bold text-sm tracking-tight">轻阅导航</span>
+          </button>
+
+          {/* Center/Right quick action buttons */}
+          <div className="flex items-center gap-1.5">
+            {/* Quick Add Bookmark button on mobile */}
+            <button
+              onClick={() => {
+                if (!isUnlocked) {
+                  setIsAuthModalOpen(true);
+                } else {
+                  setEditingBookmark(null);
+                  setIsBookmarkModalOpen(true);
+                }
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
+              title="添加网址"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">添加</span>
+            </button>
+
+            {/* Lock status */}
+            <button
+              onClick={() => setIsAuthModalOpen(true)}
+              title={isUnlocked ? '已登录管理模式' : '点击密码解锁'}
+              className={`p-2 rounded-xl transition-all cursor-pointer active:scale-95 border ${
+                isUnlocked
+                  ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                  : isDark
+                  ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                  : 'bg-amber-50 text-amber-600 border-amber-200'
+              }`}
+            >
+              {isUnlocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+            </button>
+
+            {/* Dark Mode */}
+            <button
+              onClick={handleToggleDarkMode}
+              className={`p-2 rounded-xl cursor-pointer active:scale-95 transition-colors ${
+                isDark ? 'bg-slate-800 text-amber-400' : 'bg-slate-100 text-slate-600'
+              }`}
+              title={isDark ? '浅色模式' : '暗色模式'}
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            {/* Wallpaper */}
+            <button
+              onClick={() => setIsWallpaperModalOpen(true)}
+              className={`p-2 rounded-xl cursor-pointer active:scale-95 transition-colors ${
+                isDark ? 'bg-slate-800 text-slate-200 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+              title="换壁纸"
+            >
+              <ImageIcon className="w-4 h-4 text-emerald-500" />
+            </button>
+
+            {/* Acrylic Customizer */}
+            <button
+              onClick={() => setIsAcrylicModalOpen(true)}
+              className={`p-2 rounded-xl cursor-pointer active:scale-95 transition-colors ${
+                isDark ? 'bg-slate-800 text-slate-200 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+              title="透明度"
+            >
+              <Sliders className="w-4 h-4 text-indigo-500" />
+            </button>
+          </div>
+        </div>
+
+        {/* Desktop Dual-Panel Layout: Left Sidebar + Right Main Board */}
+        <div className="flex-1 min-h-0 flex gap-5 items-stretch relative overflow-hidden">
+          {/* Left Vertical Acrylic Board ("亚克力背板") */}
+          <div className="hidden lg:flex h-full min-h-0">
+            <AcrylicSidebar
+              categories={categories}
+              selectedCategoryId={selectedCategoryId}
+              onSelectCategory={(id) => {
+                setSelectedCategoryId(id);
+                setSearchTagFilter(null);
+              }}
+              bookmarkCounts={bookmarkCounts}
+              totalBookmarksCount={visibleBookmarks.length}
+              settings={settings}
+              onOpenWallpaperModal={() => setIsWallpaperModalOpen(true)}
+              onOpenAcrylicModal={() => setIsAcrylicModalOpen(true)}
+              onOpenCloudflareModal={() => setIsCloudflareModalOpen(true)}
+              onOpenCategoryModal={() => {
+                if (!isUnlocked) {
+                  setIsAuthModalOpen(true);
+                } else {
+                  setIsCategoryModalOpen(true);
+                }
+              }}
+              onOpenAuthModal={() => setIsAuthModalOpen(true)}
+              onToggleDarkMode={handleToggleDarkMode}
+              isD1Connected={isD1Connected}
+              isUnlocked={isUnlocked}
+            />
+          </div>
+
+          {/* Mobile Drawer Overlay */}
+          {isMobileSidebarOpen && (
+            <div
+              className="lg:hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex transition-opacity animate-in fade-in duration-200"
+              onClick={() => setIsMobileSidebarOpen(false)}
+            >
+              <div
+                className="relative w-[85vw] max-w-[320px] sm:w-80 h-full overflow-hidden shadow-2xl animate-in slide-in-from-left duration-300"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <AcrylicSidebar
+                  categories={categories}
+                  selectedCategoryId={selectedCategoryId}
+                  onSelectCategory={(id) => {
+                    setSelectedCategoryId(id);
+                    setSearchTagFilter(null);
+                    setIsMobileSidebarOpen(false);
+                  }}
+                  bookmarkCounts={bookmarkCounts}
+                  totalBookmarksCount={visibleBookmarks.length}
+                  settings={settings}
+                  onOpenWallpaperModal={() => {
+                    setIsMobileSidebarOpen(false);
+                    setIsWallpaperModalOpen(true);
+                  }}
+                  onOpenAcrylicModal={() => {
+                    setIsMobileSidebarOpen(false);
+                    setIsAcrylicModalOpen(true);
+                  }}
+                  onOpenCloudflareModal={() => {
+                    setIsMobileSidebarOpen(false);
+                    setIsCloudflareModalOpen(true);
+                  }}
+                  onOpenCategoryModal={() => {
+                    setIsMobileSidebarOpen(false);
+                    if (!isUnlocked) {
+                      setIsAuthModalOpen(true);
+                    } else {
+                      setIsCategoryModalOpen(true);
+                    }
+                  }}
+                  onOpenAuthModal={() => {
+                    setIsMobileSidebarOpen(false);
+                    setIsAuthModalOpen(true);
+                  }}
+                  onToggleDarkMode={handleToggleDarkMode}
+                  isD1Connected={isD1Connected}
+                  isUnlocked={isUnlocked}
+                  isMobileDrawer={true}
+                  onCloseMobileDrawer={() => setIsMobileSidebarOpen(false)}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Right Wide Acrylic Main Board ("亚克力背板") */}
+          <AcrylicMainBoard
+            categories={categories}
+            selectedCategoryId={selectedCategoryId}
+            bookmarks={visibleBookmarks}
+            settings={settings}
+            searchTagFilter={searchTagFilter}
+            onSelectTagFilter={setSearchTagFilter}
+            onOpenBookmark={handleOpenBookmark}
+            onEditBookmark={(bm) => {
+              if (!isUnlocked) {
+                setIsAuthModalOpen(true);
+                return;
+              }
+              setEditingBookmark(bm);
+              setIsBookmarkModalOpen(true);
+            }}
+            onDeleteBookmark={(id) => {
+              if (!isUnlocked) {
+                setIsAuthModalOpen(true);
+                return;
+              }
+              handleDeleteBookmark(id);
+            }}
+            onTogglePin={(bm) => {
+              if (!isUnlocked) {
+                setIsAuthModalOpen(true);
+                return;
+              }
+              handleTogglePin(bm);
+            }}
+            onAddNew={() => {
+              if (!isUnlocked) {
+                setIsAuthModalOpen(true);
+                return;
+              }
+              setEditingBookmark(null);
+              setIsBookmarkModalOpen(true);
+            }}
+            isUnlocked={isUnlocked}
+            onOpenAuthModal={() => setIsAuthModalOpen(true)}
+            onOpenCategoryCardModal={() => setIsCategoryCardModalOpen(true)}
+          />
+        </div>
+      </div>
+
+      {/* Modals */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        isUnlocked={isUnlocked}
+        adminPassword={settings.adminPassword}
+        onUnlock={handleUnlock}
+        onSetPassword={handleSetPassword}
+        onLock={handleLock}
+        darkMode={isDark}
+      />
+      <AcrylicCustomizerModal
+        isOpen={isAcrylicModalOpen}
+        onClose={() => setIsAcrylicModalOpen(false)}
+        settings={settings}
+        onUpdateSettings={handleUpdateSettings}
+      />
+
+      <WallpaperModal
+        isOpen={isWallpaperModalOpen}
+        onClose={() => setIsWallpaperModalOpen(false)}
+        settings={settings}
+        onUpdateSettings={handleUpdateSettings}
+      />
+
+      <BookmarkModal
+        isOpen={isBookmarkModalOpen}
+        onClose={() => {
+          setIsBookmarkModalOpen(false);
+          setEditingBookmark(null);
+        }}
+        onSave={handleSaveBookmark}
+        categories={categories}
+        initialBookmark={editingBookmark}
+        defaultCategoryId={selectedCategoryId}
+        darkMode={isDark}
+      />
+
+      <CategoryModal
+        isOpen={isCategoryModalOpen}
+        onClose={() => setIsCategoryModalOpen(false)}
+        categories={categories}
+        onAddCategory={handleAddCategory}
+        onDeleteCategory={handleDeleteCategory}
+        onUpdateCategory={handleUpdateCategory}
+        darkMode={isDark}
+      />
+
+      <CategoryCardModal
+        isOpen={isCategoryCardModalOpen}
+        onClose={() => setIsCategoryCardModalOpen(false)}
+        categories={categories}
+        selectedCategoryId={selectedCategoryId}
+        onSelectCategory={(id) => {
+          setSelectedCategoryId(id);
+          setSearchTagFilter(null);
+          setIsCategoryCardModalOpen(false);
+        }}
+        bookmarkCounts={bookmarkCounts}
+        totalBookmarksCount={visibleBookmarks.length}
+        darkMode={isDark}
+        isUnlocked={isUnlocked}
+        onOpenCategoryManager={() => {
+          setIsCategoryCardModalOpen(false);
+          if (!isUnlocked) {
+            setIsAuthModalOpen(true);
+          } else {
+            setIsCategoryModalOpen(true);
+          }
+        }}
+        settings={settings}
+      />
+
+      <CloudflareD1Modal
+        isOpen={isCloudflareModalOpen}
+        onClose={() => setIsCloudflareModalOpen(false)}
+        categories={categories}
+        bookmarks={bookmarks}
+        settings={settings}
+        isD1Connected={isD1Connected}
+        d1StatusMessage={d1StatusMessage}
+        onDataImported={handleDataImported}
+        onRecheckConnection={loadInitialData}
+      />
+    </div>
+  );
+}
+
+export default App;

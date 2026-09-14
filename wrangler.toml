@@ -1,0 +1,12 @@
+# Cloudflare Pages / Workers Configuration for D1 Database
+name = "acrylic-glass-nav"
+pages_build_output_dir = "./dist"
+compatibility_date = "2024-09-01"
+
+# D1 Database binding
+# 1. Create your database: npx wrangler d1 create nav-db
+# 2. Update database_id with the ID returned by Wrangler
+[[d1_databases]]
+binding = "DB"
+database_name = "nav-db"
+database_id = "your-d1-database-id-here"
