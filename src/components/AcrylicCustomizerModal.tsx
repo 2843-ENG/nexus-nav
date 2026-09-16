@@ -1,6 +1,6 @@
 import React from 'react';
 import { AcrylicSettings } from '../types';
-import { Sliders, Eye, Sparkles, X, RotateCcw, Sun, Moon } from 'lucide-react';
+import { Sliders, Eye, Sparkles, X, RotateCcw, Sun, Moon, Smartphone } from 'lucide-react';
 import { DEFAULT_SETTINGS } from '../data/defaultData';
 
 interface AcrylicCustomizerModalProps {
@@ -19,6 +19,8 @@ export const AcrylicCustomizerModal: React.FC<AcrylicCustomizerModalProps> = ({
   if (!isOpen) return null;
 
   const isDark = !!settings.darkMode;
+  const currentThemeMode = settings.themeMode || (settings.darkMode ? 'dark' : 'system');
+  const isSystemDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : false;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-xs animate-in fade-in duration-200">
@@ -58,17 +60,24 @@ export const AcrylicCustomizerModal: React.FC<AcrylicCustomizerModalProps> = ({
           </button>
         </div>
 
-        {/* Color Theme Selector: Light vs Dark Mode */}
+        {/* Color Theme Selector: Light vs Dark vs System Auto */}
         <div className="mt-4">
-          <label className={`block text-xs font-bold mb-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-            色彩模式 (Theme Mode)
-          </label>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex items-center justify-between mb-2">
+            <label className={`text-xs font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+              色彩模式 (Theme Mode)
+            </label>
+            <span className={`text-[11px] px-2 py-0.5 rounded-md ${
+              isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'
+            }`}>
+              {currentThemeMode === 'system' ? `跟随系统 (${isSystemDark ? '当前暗色' : '当前浅色'})` : currentThemeMode === 'dark' ? '手动深色' : '手动浅色'}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
-              onClick={() => onUpdateSettings({ darkMode: false })}
-              className={`flex items-center justify-center gap-2 p-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-                !isDark
+              onClick={() => onUpdateSettings({ themeMode: 'light', darkMode: false })}
+              className={`flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                currentThemeMode === 'light'
                   ? 'bg-sky-500 text-white border-sky-400 shadow-md shadow-sky-500/20'
                   : isDark
                   ? 'bg-slate-800/80 text-slate-400 border-slate-700 hover:bg-slate-800 hover:text-slate-200'
@@ -76,19 +85,36 @@ export const AcrylicCustomizerModal: React.FC<AcrylicCustomizerModalProps> = ({
               }`}
             >
               <Sun className="w-4 h-4" />
-              <span>浅色亚克力 (Light)</span>
+              <span>浅色模式</span>
             </button>
             <button
               type="button"
-              onClick={() => onUpdateSettings({ darkMode: true })}
-              className={`flex items-center justify-center gap-2 p-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-                isDark
+              onClick={() => onUpdateSettings({ themeMode: 'dark', darkMode: true })}
+              className={`flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                currentThemeMode === 'dark'
                   ? 'bg-sky-500 text-white border-sky-400 shadow-md shadow-sky-500/20'
+                  : isDark
+                  ? 'bg-slate-800/80 text-slate-400 border-slate-700 hover:bg-slate-800 hover:text-slate-200'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
               }`}
             >
               <Moon className="w-4 h-4" />
-              <span>深色亚克力 (Dark)</span>
+              <span>深色模式</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ themeMode: 'system', darkMode: isSystemDark })}
+              className={`flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                currentThemeMode === 'system'
+                  ? 'bg-sky-500 text-white border-sky-400 shadow-md shadow-sky-500/20'
+                  : isDark
+                  ? 'bg-slate-800/80 text-slate-400 border-slate-700 hover:bg-slate-800 hover:text-slate-200'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
+              title="自动检测系统/手机暗色模式设置"
+            >
+              <Smartphone className="w-4 h-4" />
+              <span>跟随系统</span>
             </button>
           </div>
         </div>

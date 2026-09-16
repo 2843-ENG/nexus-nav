@@ -11,7 +11,7 @@ import { CategoryCardModal } from './components/CategoryCardModal';
 import { CloudflareD1Modal } from './components/CloudflareD1Modal';
 import { AuthModal } from './components/AuthModal';
 import { DEFAULT_CATEGORIES, DEFAULT_BOOKMARKS, DEFAULT_SETTINGS } from './data/defaultData';
-import { Layers, Image as ImageIcon, Sliders, Sun, Moon, Lock, Unlock, Plus, Sparkles } from 'lucide-react';
+import { Layers, Image as ImageIcon, Sliders, Sun, Moon, Lock, Unlock, Plus, Sparkles, Smartphone } from 'lucide-react';
 
 export function App() {
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
@@ -19,6 +19,57 @@ export function App() {
   const [settings, setSettings] = useState<AcrylicSettings>(DEFAULT_SETTINGS);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
   const [searchTagFilter, setSearchTagFilter] = useState<string | null>(null);
+
+  // System Dark Mode auto detection
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+    const handleChange = (e: MediaQueryListEvent) => {
+      setSystemPrefersDark(e.matches);
+    };
+
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener('change', handleChange);
+      return () => mediaQuery.removeEventListener('change', handleChange);
+    } else if (mediaQuery.addListener) {
+      mediaQuery.addListener(handleChange);
+      return () => mediaQuery.removeListener(handleChange);
+    }
+  }, []);
+
+  // Compute active theme mode ('system' | 'light' | 'dark')
+  const activeThemeMode: 'light' | 'dark' | 'system' = useMemo(() => {
+    if (settings.themeMode) {
+      return settings.themeMode;
+    }
+    if (settings.darkMode !== undefined) {
+      return settings.darkMode ? 'dark' : 'light';
+    }
+    return 'system';
+  }, [settings.themeMode, settings.darkMode]);
+
+  // Determine effective isDark boolean
+  const isDark = useMemo(() => {
+    if (activeThemeMode === 'system') {
+      return systemPrefersDark;
+    }
+    return activeThemeMode === 'dark';
+  }, [activeThemeMode, systemPrefersDark]);
+
+  // Derived settings object that ensures darkMode and themeMode are in sync across components
+  const effectiveSettings: AcrylicSettings = useMemo(() => ({
+    ...settings,
+    darkMode: isDark,
+    themeMode: activeThemeMode,
+  }), [settings, isDark, activeThemeMode]);
 
   // Auth & Lock state
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -67,14 +118,14 @@ export function App() {
     loadInitialData();
   }, [loadInitialData]);
 
-  // Sync settings to <html> class for tailwind dark mode if needed
+  // Sync effective isDark to <html> class for tailwind dark mode
   useEffect(() => {
-    if (settings.darkMode) {
+    if (isDark) {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
     }
-  }, [settings.darkMode]);
+  }, [isDark]);
 
   // 2. Settings updater
   const handleUpdateSettings = async (newSettings: Partial<AcrylicSettings>) => {
@@ -84,7 +135,21 @@ export function App() {
   };
 
   const handleToggleDarkMode = () => {
-    handleUpdateSettings({ darkMode: !settings.darkMode });
+    // Cycle theme modes: system -> light -> dark -> system
+    let nextMode: 'light' | 'dark' | 'system' = 'light';
+    if (activeThemeMode === 'system') {
+      nextMode = 'light';
+    } else if (activeThemeMode === 'light') {
+      nextMode = 'dark';
+    } else if (activeThemeMode === 'dark') {
+      nextMode = 'system';
+    }
+
+    const nextIsDark = nextMode === 'system' ? systemPrefersDark : nextMode === 'dark';
+    handleUpdateSettings({
+      themeMode: nextMode,
+      darkMode: nextIsDark,
+    });
   };
 
   // 3. Category actions
@@ -228,8 +293,6 @@ export function App() {
     return counts;
   }, [visibleBookmarks]);
 
-  const isDark = !!settings.darkMode;
-
   return (
     <div className={`relative w-full h-screen h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col font-sans select-none ${isDark ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-800'}`}>
       {/* 1. Fullscreen Panoramic Background Image ("背景图") */}
@@ -301,11 +364,23 @@ export function App() {
             <button
               onClick={handleToggleDarkMode}
               className={`p-2 rounded-xl cursor-pointer active:scale-95 transition-colors ${
-                isDark ? 'bg-slate-800 text-amber-400' : 'bg-slate-100 text-slate-600'
+                isDark ? 'bg-slate-800 text-sky-400' : 'bg-slate-100 text-slate-700'
               }`}
-              title={isDark ? '浅色模式' : '暗色模式'}
+              title={
+                activeThemeMode === 'system'
+                  ? `跟随系统 (${isDark ? '当前系统为暗色' : '当前系统为浅色'})`
+                  : activeThemeMode === 'dark'
+                  ? '手动深色模式 (点击切换为跟随系统)'
+                  : '手动浅色模式 (点击切换为深色模式)'
+              }
             >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {activeThemeMode === 'system' ? (
+                <Smartphone className="w-4 h-4 text-sky-400" />
+              ) : isDark ? (
+                <Moon className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Sun className="w-4 h-4 text-amber-500" />
+              )}
             </button>
 
             {/* Wallpaper */}
@@ -345,7 +420,7 @@ export function App() {
               }}
               bookmarkCounts={bookmarkCounts}
               totalBookmarksCount={visibleBookmarks.length}
-              settings={settings}
+              settings={effectiveSettings}
               onOpenWallpaperModal={() => setIsWallpaperModalOpen(true)}
               onOpenAcrylicModal={() => setIsAcrylicModalOpen(true)}
               onOpenCloudflareModal={() => setIsCloudflareModalOpen(true)}
@@ -383,7 +458,7 @@ export function App() {
                   }}
                   bookmarkCounts={bookmarkCounts}
                   totalBookmarksCount={visibleBookmarks.length}
-                  settings={settings}
+                  settings={effectiveSettings}
                   onOpenWallpaperModal={() => {
                     setIsMobileSidebarOpen(false);
                     setIsWallpaperModalOpen(true);
@@ -423,7 +498,7 @@ export function App() {
             categories={categories}
             selectedCategoryId={selectedCategoryId}
             bookmarks={visibleBookmarks}
-            settings={settings}
+            settings={effectiveSettings}
             searchTagFilter={searchTagFilter}
             onSelectTagFilter={setSearchTagFilter}
             onOpenBookmark={handleOpenBookmark}
@@ -480,14 +555,14 @@ export function App() {
       <AcrylicCustomizerModal
         isOpen={isAcrylicModalOpen}
         onClose={() => setIsAcrylicModalOpen(false)}
-        settings={settings}
+        settings={effectiveSettings}
         onUpdateSettings={handleUpdateSettings}
       />
 
       <WallpaperModal
         isOpen={isWallpaperModalOpen}
         onClose={() => setIsWallpaperModalOpen(false)}
-        settings={settings}
+        settings={effectiveSettings}
         onUpdateSettings={handleUpdateSettings}
       />
 
@@ -540,7 +615,7 @@ export function App() {
             setIsCategoryModalOpen(true);
           }
         }}
-        settings={settings}
+        settings={effectiveSettings}
       />
 
       <CloudflareD1Modal
@@ -548,7 +623,7 @@ export function App() {
         onClose={() => setIsCloudflareModalOpen(false)}
         categories={categories}
         bookmarks={bookmarks}
-        settings={settings}
+        settings={effectiveSettings}
         isD1Connected={isD1Connected}
         d1StatusMessage={d1StatusMessage}
         onDataImported={handleDataImported}

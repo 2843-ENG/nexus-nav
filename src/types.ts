@@ -30,6 +30,7 @@ export interface AcrylicSettings {
   searchEngine: string; // 'baidu' | 'google' | 'bing' | 'github' | 'bilibili'
   openInNewTab: boolean;
   darkMode?: boolean;
+  themeMode?: 'light' | 'dark' | 'system';
   adminPassword?: string;
 }
 

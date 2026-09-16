@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: AcrylicSettings = {
   searchEngine: 'baidu',
   openInNewTab: true,
   darkMode: false,
+  themeMode: 'system',
 };
 
 export const SEARCH_ENGINES: SearchEngineOption[] = [

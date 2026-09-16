@@ -24,6 +24,7 @@ import {
   Unlock,
   X,
   Database,
+  Smartphone,
 } from 'lucide-react';
 import { IconRenderer } from './IconRenderer';
 
@@ -390,6 +391,36 @@ export const AcrylicSidebar: React.FC<AcrylicSidebarProps> = ({
           isDark ? 'border-slate-800/80 bg-slate-950/20' : 'border-slate-200/50 bg-white/20'
         }`}
       >
+        {/* Theme Mode Quick Toggle */}
+        <button
+          id="btn-toggle-theme-mode"
+          onClick={onToggleDarkMode}
+          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border shadow-xs transition-all cursor-pointer ${
+            isDark
+              ? 'bg-slate-800/70 hover:bg-slate-700/80 text-slate-200 border-slate-700/70'
+              : 'bg-white/60 hover:bg-white text-slate-700 hover:text-slate-900 border-white/80'
+          }`}
+          title="点击切换色彩模式 (跟随系统 / 浅色 / 深色)"
+        >
+          <div className="flex items-center gap-2">
+            {settings.themeMode === 'system' || (!settings.themeMode && settings.darkMode === undefined) ? (
+              <Smartphone className="w-4 h-4 text-sky-400" />
+            ) : isDark ? (
+              <Moon className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Sun className="w-4 h-4 text-amber-500" />
+            )}
+            <span>主题模式</span>
+          </div>
+          <span
+            className={`px-2 py-0.5 rounded-md font-sans text-[11px] ${
+              isDark ? 'bg-slate-900/80 text-sky-300 border border-slate-700' : 'bg-sky-50 text-sky-700'
+            }`}
+          >
+            {settings.themeMode === 'system' ? '跟随系统' : settings.themeMode === 'dark' || (settings.darkMode && !settings.themeMode) ? '深色模式' : '浅色模式'}
+          </span>
+        </button>
+
         {/* Acrylic Opacity Control quick toggle */}
         <button
           id="btn-open-acrylic-modal"
