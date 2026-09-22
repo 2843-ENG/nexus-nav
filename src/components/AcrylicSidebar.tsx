@@ -23,7 +23,6 @@ import {
   Lock,
   Unlock,
   X,
-  Database,
   Smartphone,
 } from 'lucide-react';
 import { IconRenderer } from './IconRenderer';
@@ -204,7 +203,7 @@ export const AcrylicSidebar: React.FC<AcrylicSidebarProps> = ({
 
         {/* Live Clock Card */}
         <div
-          className={`p-3.5 rounded-2xl border shadow-xs mb-1 transition-colors ${
+          className={`p-3.5 rounded-2xl border shadow-xs transition-colors ${
             isDark
               ? 'bg-slate-800/50 border-slate-700/60'
               : 'bg-white/50 border-white/70'
@@ -232,41 +231,6 @@ export const AcrylicSidebar: React.FC<AcrylicSidebarProps> = ({
             {greeting}
           </div>
         </div>
-
-        {/* Current Storage Mode Indicator Prompt (本地模式 vs D1数据库模式) */}
-        <button
-          id="btn-sidebar-storage-mode"
-          type="button"
-          onClick={onOpenCloudflareModal}
-          title={isD1Connected ? '已连接 Cloudflare D1 边缘数据库 (点击查看/同步)' : '当前为本地离线模式 (点击查看并绑定 D1 数据库)'}
-          className={`w-full p-2.5 rounded-2xl border text-left transition-all cursor-pointer active:scale-98 group ${
-            isD1Connected
-              ? isDark
-                ? 'bg-emerald-950/40 border-emerald-500/30 hover:bg-emerald-950/60 text-emerald-300'
-                : 'bg-emerald-50/90 border-emerald-200 hover:bg-emerald-100/80 text-emerald-800'
-              : isDark
-              ? 'bg-slate-800/60 border-slate-700/60 hover:bg-slate-800 text-slate-300'
-              : 'bg-amber-50/70 border-amber-200/80 hover:bg-amber-100/70 text-slate-700'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="relative flex h-2 w-2 shrink-0">
-                {isD1Connected && (
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                )}
-                <span className={`relative inline-flex rounded-full h-2 w-2 ${isD1Connected ? 'bg-emerald-500' : 'bg-amber-400'}`} />
-              </span>
-              <span className="text-xs font-bold tracking-tight truncate">
-                {isD1Connected ? 'Cloudflare D1 数据库模式' : '本地存储模式'}
-              </span>
-            </div>
-            <Database className={`w-3.5 h-3.5 shrink-0 transition-transform group-hover:scale-110 ${isD1Connected ? 'text-emerald-500' : 'text-amber-500'}`} />
-          </div>
-          <p className={`text-[11px] mt-1 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            {isD1Connected ? '边缘数据库已连接 · 实时同步' : '当前使用浏览器离线存储 (点击配置 D1)'}
-          </p>
-        </button>
       </div>
 
       {/* Navigation Categories Header */}
