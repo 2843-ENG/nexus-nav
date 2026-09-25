@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { IconRenderer, CATEGORY_ICON_LIST } from './IconRenderer';
+import { IconRenderer, CATEGORY_ICON_LIST, IconMeta } from './IconRenderer';
 import { ChevronDown, X } from 'lucide-react';
 
 interface IconPickerProps {
@@ -50,9 +50,10 @@ export const IconPicker: React.FC<IconPickerProps> = ({
     };
   }, [isOpen]);
 
-  const activeMeta = CATEGORY_ICON_LIST.find((item) => item.name === value) || {
+  const activeMeta: IconMeta = CATEGORY_ICON_LIST.find((item) => item.name === value) || {
     name: value || 'Folder',
     label: '分类图标',
+    group: 'common',
   };
 
   const previewMeta = hoveredIcon
@@ -102,7 +103,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
       {/* Visual Icon Grid Popover */}
       {isOpen && (
         <div
-          className={`absolute left-0 z-50 w-72 rounded-2xl p-3 shadow-2xl transition-all animate-in fade-in zoom-in-95 duration-150 ${
+          className={`absolute left-0 z-50 w-80 max-w-[90vw] rounded-2xl p-3 shadow-2xl transition-all animate-in fade-in zoom-in-95 duration-150 ${
             placement === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'
           }`}
           style={{
@@ -128,8 +129,8 @@ export const IconPicker: React.FC<IconPickerProps> = ({
             </button>
           </div>
 
-          {/* Visual Grid: 6 columns x 4 rows */}
-          <div className="grid grid-cols-6 gap-1.5 max-h-52 overflow-y-auto pr-0.5 scrollbar-thin">
+          {/* Visual Grid: 6 columns x N rows with guaranteed no overflow jitter on hover */}
+          <div className="grid grid-cols-6 gap-1.5 max-h-56 overflow-y-auto overflow-x-hidden p-1 pb-2 scrollbar-thin">
             {CATEGORY_ICON_LIST.map((item) => {
               const isSelected = item.name === value;
 
@@ -143,30 +144,33 @@ export const IconPicker: React.FC<IconPickerProps> = ({
                   }}
                   onMouseEnter={() => setHoveredIcon(item.name)}
                   onMouseLeave={() => setHoveredIcon(null)}
-                  className={`group relative flex items-center justify-center w-10 h-10 rounded-xl transition-all cursor-pointer ${
+                  className={`group relative flex items-center justify-center w-10 h-10 rounded-xl transition-colors duration-150 cursor-pointer ${
                     isSelected
-                      ? 'bg-sky-500 text-white shadow-sm ring-2 ring-sky-500/40 scale-105 z-10'
+                      ? 'bg-sky-500 text-white shadow-xs ring-2 ring-sky-500/50 z-10'
                       : darkMode
-                      ? 'text-slate-300 hover:text-white hover:bg-slate-800 hover:scale-105'
-                      : 'text-slate-600 hover:text-sky-600 hover:bg-sky-50/80 hover:scale-105'
+                      ? 'text-slate-300 hover:text-white hover:bg-slate-800'
+                      : 'text-slate-600 hover:text-sky-600 hover:bg-sky-50/80'
                   }`}
                   title={`${item.label} (${item.name})`}
                 >
-                  <IconRenderer name={item.name} className="w-4 h-4 transition-transform group-hover:scale-110" />
+                  <IconRenderer
+                    name={item.name}
+                    className="w-4 h-4 transition-transform duration-150 group-hover:scale-120"
+                  />
                 </button>
               );
             })}
           </div>
 
           {/* Bottom Live Preview / Semantic Name */}
-          <div className="mt-2.5 pt-2 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between text-[11px]">
-            <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+          <div className="mt-2 pt-2 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between text-[11px]">
+            <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 truncate mr-2">
               <span>图标：</span>
-              <span className="font-bold text-sky-500">
+              <span className="font-bold truncate text-sky-500">
                 {previewMeta?.label || previewMeta?.name}
               </span>
             </div>
-            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
+            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono shrink-0">
               {previewMeta?.name}
             </span>
           </div>

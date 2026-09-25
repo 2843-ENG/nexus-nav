@@ -250,7 +250,7 @@ export const AcrylicSidebar: React.FC<AcrylicSidebarProps> = ({
       </div>
 
       {/* Scrollable Category List */}
-      <nav className="flex-1 overflow-y-auto px-3.5 py-1 space-y-1 scrollbar-thin scrollbar-thumb-slate-300/40">
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-1 pb-4 space-y-1 scrollbar-thin scrollbar-thumb-slate-300/40">
         {/* All Bookmarks Tab */}
         <button
           id="cat-tab-all"

@@ -118,7 +118,7 @@ export const AcrylicMainBoard: React.FC<AcrylicMainBoardProps> = ({
       </div>
 
       {/* Main Content Area (Scrollable) */}
-      <div className="flex-1 overflow-y-auto p-3.5 sm:px-6 sm:py-5 pb-8 sm:pb-6 scrollbar-thin scrollbar-thumb-slate-300/40">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:px-6 sm:py-5 pb-12 sm:pb-10 scrollbar-thin scrollbar-thumb-slate-300/40">
         <BookmarkGrid
           bookmarks={filteredBookmarks}
           categories={categories}

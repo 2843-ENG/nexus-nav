@@ -108,7 +108,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
         </div>
 
         {/* Existing Categories List */}
-        <div className="flex-1 overflow-y-auto my-4 space-y-2 pr-1 scrollbar-thin scrollbar-thumb-slate-300/40">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden my-4 space-y-2 pr-1 scrollbar-thin scrollbar-thumb-slate-300/40">
           <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
             当前分类 ({categories.length})
           </label>

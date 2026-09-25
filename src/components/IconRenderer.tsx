@@ -12,6 +12,37 @@ export const IconRenderer: React.FC<IconRendererProps> = ({ name, className = 'w
     return <Icons.Folder className={className} size={size} />;
   }
 
+  // 0. Dedicated Adult 18+ Badge Icon
+  if (name === 'Adult18' || name === '18+' || name === 'Adult' || name === 'AdultIcon') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+        width={size}
+        height={size}
+      >
+        <circle cx="12" cy="12" r="10" />
+        <text
+          x="12"
+          y="15.2"
+          textAnchor="middle"
+          fontSize="8.5"
+          fontWeight="800"
+          fill="currentColor"
+          stroke="none"
+          fontFamily="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+        >
+          18+
+        </text>
+      </svg>
+    );
+  }
+
   // 1. Direct match
   const iconsMap = Icons as unknown as Record<string, React.ElementType>;
   let IconComponent = iconsMap[name];
@@ -39,33 +70,35 @@ export const IconRenderer: React.FC<IconRendererProps> = ({ name, className = 'w
 export interface IconMeta {
   name: string;
   label: string;
+  group?: 'adult' | 'common' | 'work' | 'media';
 }
 
 export const CATEGORY_ICON_LIST: IconMeta[] = [
-  { name: 'Star', label: '常用推荐' },
-  { name: 'Folder', label: '文件夹' },
-  { name: 'Sparkles', label: '人工智能' },
-  { name: 'Code2', label: '开发编程' },
-  { name: 'Terminal', label: '命令行端' },
-  { name: 'Cpu', label: '数码硬件' },
-  { name: 'Globe', label: '全球网络' },
-  { name: 'Palette', label: '设计美工' },
-  { name: 'Briefcase', label: '效率办公' },
-  { name: 'Coffee', label: '休闲摸鱼' },
-  { name: 'Bookmark', label: '常用书签' },
-  { name: 'Compass', label: '探索发现' },
-  { name: 'LayoutGrid', label: '综合导航' },
-  { name: 'Library', label: '资料知识' },
-  { name: 'MessageSquare', label: '社群交流' },
-  { name: 'Monitor', label: '影视媒体' },
-  { name: 'Music', label: '音乐旋律' },
-  { name: 'Headphones', label: '音频播客' },
-  { name: 'Newspaper', label: '新闻阅读' },
-  { name: 'Rocket', label: '极速效率' },
-  { name: 'Search', label: '搜索发现' },
-  { name: 'Shield', label: '安全防护' },
-  { name: 'Wrench', label: '实用工具' },
-  { name: 'Zap', label: '强力能量' },
+  { name: 'Star', label: '常用推荐', group: 'common' },
+  { name: 'Folder', label: '文件夹', group: 'common' },
+  { name: 'Sparkles', label: '人工智能', group: 'common' },
+  { name: 'Code2', label: '开发编程', group: 'work' },
+  { name: 'Terminal', label: '命令行端', group: 'work' },
+  { name: 'Cpu', label: '数码硬件', group: 'work' },
+  { name: 'Globe', label: '全球网络', group: 'work' },
+  { name: 'Palette', label: '设计美工', group: 'work' },
+  { name: 'Briefcase', label: '效率办公', group: 'work' },
+  { name: 'Coffee', label: '休闲摸鱼', group: 'media' },
+  { name: 'Bookmark', label: '常用书签', group: 'common' },
+  { name: 'Compass', label: '探索发现', group: 'common' },
+  { name: 'LayoutGrid', label: '综合导航', group: 'common' },
+  { name: 'Library', label: '资料知识', group: 'work' },
+  { name: 'MessageSquare', label: '社群交流', group: 'media' },
+  { name: 'Monitor', label: '影视媒体', group: 'media' },
+  { name: 'Music', label: '音乐旋律', group: 'media' },
+  { name: 'Headphones', label: '音频播客', group: 'media' },
+  { name: 'Newspaper', label: '新闻阅读', group: 'media' },
+  { name: 'Rocket', label: '极速效率', group: 'work' },
+  { name: 'Search', label: '搜索发现', group: 'common' },
+  { name: 'Shield', label: '安全防护', group: 'work' },
+  { name: 'Wrench', label: '实用工具', group: 'work' },
+  { name: 'Zap', label: '强力能量', group: 'common' },
+  { name: 'Adult18', label: '瑟瑟', group: 'adult' },
 ];
 
 export const AVAILABLE_CATEGORY_ICONS = CATEGORY_ICON_LIST.map((item) => item.name);

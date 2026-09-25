@@ -473,6 +473,20 @@ export class StorageService {
     return lines.join('\n');
   }
 
+  // Restore all defaults
+  static async restoreDefaultData(): Promise<{ categories: Category[]; bookmarks: Bookmark[]; settings: AcrylicSettings }> {
+    const categories = [...DEFAULT_CATEGORIES];
+    const bookmarks = [...DEFAULT_BOOKMARKS];
+    const settings = { ...DEFAULT_SETTINGS };
+    this.saveLocalCategories(categories);
+    this.saveLocalBookmarks(bookmarks);
+    this.saveLocalSettings(settings);
+    if (this.isD1Connected) {
+      await this.bulkSyncToD1(categories, bookmarks, settings);
+    }
+    return { categories, bookmarks, settings };
+  }
+
   // Export JSON backup
   static exportJson(categories: Category[], bookmarks: Bookmark[], settings: AcrylicSettings): string {
     return JSON.stringify(

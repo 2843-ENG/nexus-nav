@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Bookmark } from '../types';
 import { Search, ExternalLink, ArrowRight, X, Sparkles } from 'lucide-react';
+import { BookmarkIcon } from './BookmarkIcon';
 
 interface SearchBarProps {
   searchKeyword: string;
@@ -174,18 +175,12 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                       isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-100 border-slate-200/80'
                     }`}
                   >
-                    {bm.icon ? (
-                      <img
-                        src={bm.icon}
-                        alt=""
-                        className="w-4 h-4 object-contain"
-                        onError={(e) => {
-                          (e.target as HTMLElement).style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-                    )}
+                    <BookmarkIcon
+                      url={bm.url}
+                      icon={bm.icon}
+                      title={bm.title}
+                      size="sm"
+                    />
                   </div>
                   <div className="truncate">
                     <div

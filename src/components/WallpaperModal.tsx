@@ -166,7 +166,7 @@ export const WallpaperModal: React.FC<WallpaperModalProps> = ({
         </div>
 
         {/* Tab Content */}
-        <div className="flex-1 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-300/40">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden pr-1 scrollbar-thin scrollbar-thumb-slate-300/40">
           {activeTab === 'presets' && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {WALLPAPER_PRESETS.map((wp) => {
