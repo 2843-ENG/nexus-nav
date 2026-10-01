@@ -24,6 +24,48 @@ export class StorageService {
   private static settingsDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   private static pendingSettings: Partial<AcrylicSettings> | null = null;
 
+  // Synchronous instant retrieval from LocalStorage for 0ms initial React state
+  static getInitialLocalData(): {
+    categories: Category[];
+    bookmarks: Bookmark[];
+    settings: AcrylicSettings;
+  } {
+    let categories: Category[] = [...DEFAULT_CATEGORIES];
+    let bookmarks: Bookmark[] = [...DEFAULT_BOOKMARKS];
+    let settings: AcrylicSettings = { ...DEFAULT_SETTINGS };
+
+    try {
+      const localCats = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
+      if (localCats) {
+        const parsed = JSON.parse(localCats);
+        if (Array.isArray(parsed) && parsed.length > 0) categories = parsed;
+      }
+    } catch (e) {
+      console.warn('Failed to parse local categories', e);
+    }
+
+    try {
+      const localBms = localStorage.getItem(STORAGE_KEYS.BOOKMARKS);
+      if (localBms) {
+        const parsed = JSON.parse(localBms);
+        if (Array.isArray(parsed) && parsed.length > 0) bookmarks = parsed;
+      }
+    } catch (e) {
+      console.warn('Failed to parse local bookmarks', e);
+    }
+
+    try {
+      const localSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+      if (localSettings) {
+        settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localSettings) };
+      }
+    } catch (e) {
+      console.warn('Failed to parse local settings', e);
+    }
+
+    return { categories, bookmarks, settings };
+  }
+
   // Initial load: uses Cache-First + Conditional Background ETag Revalidation
   static async loadAllData(): Promise<StorageData> {
     let categories: Category[] = [];

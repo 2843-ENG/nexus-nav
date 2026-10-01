@@ -13,9 +13,9 @@ import { DEFAULT_CATEGORIES, DEFAULT_BOOKMARKS, DEFAULT_SETTINGS } from './data/
 import { Layers, Image as ImageIcon, Sliders, Sun, Moon, Lock, Unlock, Plus, Sparkles, Smartphone } from 'lucide-react';
 
 export function App() {
-  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
-  const [bookmarks, setBookmarks] = useState<Bookmark[]>(DEFAULT_BOOKMARKS);
-  const [settings, setSettings] = useState<AcrylicSettings>(DEFAULT_SETTINGS);
+  const [categories, setCategories] = useState<Category[]>(() => StorageService.getInitialLocalData().categories);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>(() => StorageService.getInitialLocalData().bookmarks);
+  const [settings, setSettings] = useState<AcrylicSettings>(() => StorageService.getInitialLocalData().settings);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
   const [searchTagFilter, setSearchTagFilter] = useState<string | null>(null);
 
