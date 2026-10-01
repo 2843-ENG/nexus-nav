@@ -33,14 +33,12 @@ interface AcrylicSidebarProps {
   onSelectCategory: (id: string) => void;
   onOpenAcrylicModal: () => void;
   onOpenWallpaperModal: () => void;
-  onOpenCloudflareModal: () => void;
   onOpenCategoryModal: () => void;
   onOpenAuthModal: () => void;
   onToggleDarkMode: () => void;
   settings: AcrylicSettings;
   bookmarkCounts: Record<string, number>;
   totalBookmarksCount: number;
-  isD1Connected: boolean;
   isUnlocked: boolean;
   isMobileDrawer?: boolean;
   onCloseMobileDrawer?: () => void;
@@ -52,14 +50,12 @@ export const AcrylicSidebar: React.FC<AcrylicSidebarProps> = ({
   onSelectCategory,
   onOpenAcrylicModal,
   onOpenWallpaperModal,
-  onOpenCloudflareModal,
   onOpenCategoryModal,
   onOpenAuthModal,
   onToggleDarkMode,
   settings,
   bookmarkCounts,
   totalBookmarksCount,
-  isD1Connected,
   isUnlocked,
   isMobileDrawer = false,
   onCloseMobileDrawer,

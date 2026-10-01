@@ -29,8 +29,6 @@ interface BookmarkGridProps {
   isUnlocked?: boolean;
   onOpenAuthModal?: () => void;
   onOpenCategoryCardModal?: () => void;
-  isD1Connected?: boolean;
-  onOpenCloudflareModal?: () => void;
 }
 
 export const BookmarkGrid: React.FC<BookmarkGridProps> = ({
@@ -49,8 +47,6 @@ export const BookmarkGrid: React.FC<BookmarkGridProps> = ({
   isUnlocked = false,
   onOpenAuthModal,
   onOpenCategoryCardModal,
-  isD1Connected = false,
-  onOpenCloudflareModal,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const isDark = !!settings.darkMode;

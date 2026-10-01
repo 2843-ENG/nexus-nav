@@ -8,7 +8,6 @@ import { WallpaperModal } from './components/WallpaperModal';
 import { BookmarkModal } from './components/BookmarkModal';
 import { CategoryModal } from './components/CategoryModal';
 import { CategoryCardModal } from './components/CategoryCardModal';
-import { CloudflareD1Modal } from './components/CloudflareD1Modal';
 import { AuthModal } from './components/AuthModal';
 import { DEFAULT_CATEGORIES, DEFAULT_BOOKMARKS, DEFAULT_SETTINGS } from './data/defaultData';
 import { Layers, Image as ImageIcon, Sliders, Sun, Moon, Lock, Unlock, Plus, Sparkles, Smartphone } from 'lucide-react';
@@ -81,22 +80,15 @@ export function App() {
   const [isBookmarkModalOpen, setIsBookmarkModalOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [isCategoryCardModalOpen, setIsCategoryCardModalOpen] = useState(false);
-  const [isCloudflareModalOpen, setIsCloudflareModalOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Active editing bookmark
   const [editingBookmark, setEditingBookmark] = useState<Bookmark | null>(null);
 
-  // D1 connection status state
-  const [isD1Connected, setIsD1Connected] = useState(false);
-  const [d1StatusMessage, setD1StatusMessage] = useState('初始化存储层...');
-
   // 1. Initial Data Loading (from Cloudflare D1 or local IndexedDB/localStorage fallback)
   const loadInitialData = useCallback(async () => {
     try {
       const data = await StorageService.loadAllData();
-      setIsD1Connected(data.isCloudflareD1Active);
-      setD1StatusMessage(data.d1StatusMessage);
 
       if (data.categories && data.categories.length > 0) {
         setCategories(data.categories);
@@ -109,8 +101,6 @@ export function App() {
       }
     } catch (err) {
       console.error('Failed loading data from storage:', err);
-      setIsD1Connected(false);
-      setD1StatusMessage('存储层已就绪 (本地模式)');
     }
   }, []);
 
@@ -207,11 +197,13 @@ export function App() {
   };
 
   const handleTogglePin = async (bm: Bookmark) => {
+    const updatedBm = { ...bm, isPinned: !bm.isPinned };
     const updated = bookmarks.map((b) =>
-      b.id === bm.id ? { ...b, isPinned: !b.isPinned } : b
+      b.id === bm.id ? updatedBm : b
     );
     setBookmarks(updated);
-    await StorageService.saveBookmarks(updated);
+    StorageService.saveLocalBookmarks(updated);
+    await StorageService.syncBookmark(updatedBm);
   };
 
   const handleOpenBookmark = async (bm: Bookmark) => {
@@ -228,9 +220,10 @@ export function App() {
     setCategories(data.categories);
     setBookmarks(data.bookmarks);
     setSettings(data.settings);
-    await StorageService.saveCategories(data.categories);
-    await StorageService.saveBookmarks(data.bookmarks);
-    await StorageService.saveSettings(data.settings);
+    StorageService.saveLocalCategories(data.categories);
+    StorageService.saveLocalBookmarks(data.bookmarks);
+    StorageService.saveLocalSettings(data.settings);
+    await StorageService.bulkSyncToD1(data.categories, data.bookmarks, data.settings);
   };
 
   // Auth & Lock Logic
@@ -325,22 +318,6 @@ export function App() {
               <Sparkles className="w-4 h-4" />
             </div>
             <span className="font-bold text-sm tracking-tight">轻阅导航</span>
-
-            {/* Storage Mode Pill on Mobile */}
-            <button
-              onClick={() => setIsCloudflareModalOpen(true)}
-              title={isD1Connected ? '已连接 Cloudflare D1 边缘数据库' : '本地离线模式 (点击绑定 D1)'}
-              className={`flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer active:scale-95 ${
-                isD1Connected
-                  ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
-                  : isDark
-                  ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-                  : 'bg-amber-50 text-amber-700 border-amber-200'
-              }`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${isD1Connected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`} />
-              <span>{isD1Connected ? 'D1 模式' : '本地模式'}</span>
-            </button>
           </div>
 
           {/* Center/Right quick action buttons */}
@@ -423,7 +400,6 @@ export function App() {
               settings={effectiveSettings}
               onOpenWallpaperModal={() => setIsWallpaperModalOpen(true)}
               onOpenAcrylicModal={() => setIsAcrylicModalOpen(true)}
-              onOpenCloudflareModal={() => setIsCloudflareModalOpen(true)}
               onOpenCategoryModal={() => {
                 if (!isUnlocked) {
                   setIsAuthModalOpen(true);
@@ -433,7 +409,6 @@ export function App() {
               }}
               onOpenAuthModal={() => setIsAuthModalOpen(true)}
               onToggleDarkMode={handleToggleDarkMode}
-              isD1Connected={isD1Connected}
               isUnlocked={isUnlocked}
             />
           </div>
@@ -467,10 +442,6 @@ export function App() {
                     setIsMobileSidebarOpen(false);
                     setIsAcrylicModalOpen(true);
                   }}
-                  onOpenCloudflareModal={() => {
-                    setIsMobileSidebarOpen(false);
-                    setIsCloudflareModalOpen(true);
-                  }}
                   onOpenCategoryModal={() => {
                     setIsMobileSidebarOpen(false);
                     if (!isUnlocked) {
@@ -484,7 +455,6 @@ export function App() {
                     setIsAuthModalOpen(true);
                   }}
                   onToggleDarkMode={handleToggleDarkMode}
-                  isD1Connected={isD1Connected}
                   isUnlocked={isUnlocked}
                   isMobileDrawer={true}
                   onCloseMobileDrawer={() => setIsMobileSidebarOpen(false)}
@@ -535,8 +505,6 @@ export function App() {
             isUnlocked={isUnlocked}
             onOpenAuthModal={() => setIsAuthModalOpen(true)}
             onOpenCategoryCardModal={() => setIsCategoryCardModalOpen(true)}
-            isD1Connected={isD1Connected}
-            onOpenCloudflareModal={() => setIsCloudflareModalOpen(true)}
           />
         </div>
       </div>
@@ -616,18 +584,6 @@ export function App() {
           }
         }}
         settings={effectiveSettings}
-      />
-
-      <CloudflareD1Modal
-        isOpen={isCloudflareModalOpen}
-        onClose={() => setIsCloudflareModalOpen(false)}
-        categories={categories}
-        bookmarks={bookmarks}
-        settings={effectiveSettings}
-        isD1Connected={isD1Connected}
-        d1StatusMessage={d1StatusMessage}
-        onDataImported={handleDataImported}
-        onRecheckConnection={loadInitialData}
       />
     </div>
   );
