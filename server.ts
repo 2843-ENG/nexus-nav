@@ -19,11 +19,89 @@ async function startServer() {
   let categories = [...DEFAULT_CATEGORIES];
   let bookmarks = [...DEFAULT_BOOKMARKS];
   let settings: Record<string, any> = { ...DEFAULT_SETTINGS };
-  let adminPassword = '';
+  delete settings.adminPassword; // ensure password is never kept in settings object
+
+  // Server secret for signing tokens
+  const SERVER_SECRET = process.env.AUTH_SECRET || crypto.randomBytes(32).toString('hex');
+  const PASSWORD_SALT = 'nexus_salt_v1';
+
+  let adminPasswordHash = '';
   let version = 1;
 
-  const getETag = () => {
-    const hash = crypto.createHash('md5').update(`${version}-${categories.length}-${bookmarks.length}`).digest('hex');
+  function hashPassword(password: string): string {
+    return crypto.createHash('sha256').update(`${PASSWORD_SALT}:${password}`).digest('hex');
+  }
+
+  function generateToken(): string {
+    const timestamp = Date.now();
+    const random = crypto.randomBytes(16).toString('hex');
+    const signature = crypto.createHmac('sha256', SERVER_SECRET).update(`${timestamp}:${random}`).digest('hex');
+    return `${timestamp}.${random}.${signature}`;
+  }
+
+  function verifyToken(token: string | undefined): boolean {
+    if (!token) return false;
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const [timestampStr, random, signature] = parts;
+    const timestamp = parseInt(timestampStr, 10);
+    // Token expires in 7 days
+    if (isNaN(timestamp) || Date.now() - timestamp > 7 * 24 * 60 * 60 * 1000) {
+      return false;
+    }
+    const expectedSignature = crypto.createHmac('sha256', SERVER_SECRET).update(`${timestamp}:${random}`).digest('hex');
+    try {
+      return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature));
+    } catch {
+      return false;
+    }
+  }
+
+  function extractToken(req: express.Request): string | undefined {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      return authHeader.slice(7).trim();
+    }
+    const tokenHeader = req.headers['x-auth-token'];
+    if (typeof tokenHeader === 'string') {
+      return tokenHeader.trim();
+    }
+    const tokenQuery = req.query.token;
+    if (typeof tokenQuery === 'string') {
+      return tokenQuery.trim();
+    }
+    return undefined;
+  }
+
+  function isAuthenticated(req: express.Request): boolean {
+    if (!adminPasswordHash) {
+      // If no password is set yet, considered authenticated for setup
+      return true;
+    }
+    const token = extractToken(req);
+    return verifyToken(token);
+  }
+
+  // Auth Middleware for protected write operations
+  const requireAuth: express.RequestHandler = (req, res, next) => {
+    if (!adminPasswordHash) {
+      return next(); // allow initial setup if no password set yet
+    }
+    if (isAuthenticated(req)) {
+      return next();
+    }
+    res.status(401).json({
+      status: 'error',
+      code: 'UNAUTHORIZED',
+      message: '未授权：请提供有效的管理员鉴权 Token',
+    });
+  };
+
+  const getETag = (isAuthed: boolean) => {
+    const hash = crypto
+      .createHash('md5')
+      .update(`${version}-${categories.length}-${bookmarks.length}-${isAuthed ? 'admin' : 'guest'}`)
+      .digest('hex');
     return `W/"${hash}"`;
   };
 
@@ -33,45 +111,108 @@ async function startServer() {
   // Health check
   apiRouter.get('/health', (_req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=60');
-    res.json({ status: 'ok', isD1Bound: true });
+    res.json({ status: 'ok', isD1Bound: true, hasAdminPassword: Boolean(adminPasswordHash) });
   });
 
-  // GET /api/data with ETag / 304 conditional request support
+  // POST /api/auth/login
+  apiRouter.post('/auth/login', (req, res) => {
+    const { password = '' } = req.body || {};
+    if (!adminPasswordHash) {
+      // No password configured yet, allow login and provide a token
+      const token = generateToken();
+      res.json({ status: 'ok', token, message: '登录成功（未设置密码模式）' });
+      return;
+    }
+
+    const inputHash = hashPassword(String(password));
+    if (inputHash === adminPasswordHash) {
+      const token = generateToken();
+      res.json({ status: 'ok', token, message: '验证成功' });
+    } else {
+      res.status(401).json({ status: 'error', message: '密码错误，请重新输入' });
+    }
+  });
+
+  // GET or POST /api/auth/verify
+  apiRouter.all('/auth/verify', (req, res) => {
+    const isAuthed = isAuthenticated(req);
+    res.json({
+      status: 'ok',
+      valid: isAuthed,
+      hasAdminPassword: Boolean(adminPasswordHash),
+    });
+  });
+
+  // POST /api/auth/password
+  apiRouter.post('/auth/password', (req, res) => {
+    const { password = '', currentPassword = '' } = req.body || {};
+    const newPassword = String(password).trim();
+
+    if (!newPassword || newPassword.length < 3) {
+      res.status(400).json({ status: 'error', message: '新密码长度至少需要 3 个字符' });
+      return;
+    }
+
+    if (adminPasswordHash) {
+      // Must either have a valid token OR match the current password
+      const authed = isAuthenticated(req);
+      const currentValid = currentPassword && hashPassword(String(currentPassword)) === adminPasswordHash;
+      if (!authed && !currentValid) {
+        res.status(401).json({ status: 'error', message: '原密码验证失败或缺少管理员权限' });
+        return;
+      }
+    }
+
+    adminPasswordHash = hashPassword(newPassword);
+    version++;
+    const token = generateToken();
+    res.json({ status: 'ok', token, message: '管理密码已成功设置' });
+  });
+
+  // GET /api/data with ETag & strict permission filtering
   apiRouter.get(['/data', '/'], (req, res) => {
-    const etag = getETag();
+    const authed = isAuthenticated(req);
+    const etag = getETag(authed);
     const ifNoneMatch = req.headers['if-none-match'];
 
     res.setHeader('ETag', etag);
-    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=600');
+    res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
 
     if (ifNoneMatch && ifNoneMatch === etag) {
       res.status(304).end();
       return;
     }
 
+    // Filter categories and bookmarks if not authenticated
+    let responseCategories = categories;
+    let responseBookmarks = bookmarks;
+
+    if (!authed) {
+      // Strip private categories
+      const privateCatIds = new Set(categories.filter((c) => c.isPrivate).map((c) => c.id));
+      responseCategories = categories.filter((c) => !c.isPrivate);
+      responseBookmarks = bookmarks.filter((b) => !privateCatIds.has(b.categoryId));
+    }
+
+    // Ensure settings never exposes password
+    const safeSettings = { ...settings };
+    delete safeSettings.adminPassword;
+
     res.json({
       status: 'ok',
       isD1Bound: true,
+      isAuthenticated: authed,
       data: {
-        categories,
-        bookmarks,
-        settings,
-        hasAdminPassword: Boolean(adminPassword || settings.adminPassword),
+        categories: responseCategories,
+        bookmarks: responseBookmarks,
+        settings: safeSettings,
+        hasAdminPassword: Boolean(adminPasswordHash),
       },
     });
   });
 
-  // POST /api/auth/password
-  apiRouter.post('/auth/password', (req, res) => {
-    const { password = '' } = req.body || {};
-    adminPassword = String(password);
-    settings.adminPassword = adminPassword;
-    version++;
-    res.json({ status: 'ok', message: '密码已成功保存' });
-  });
-
-  // POST /api/bookmarks
-  apiRouter.post('/bookmarks', (req, res) => {
+  // POST /api/bookmarks (Protected)
+  apiRouter.post('/bookmarks', requireAuth, (req, res) => {
     const bookmark = req.body;
     if (!bookmark || !bookmark.id) {
       res.status(400).json({ status: 'error', message: 'Invalid bookmark payload' });
@@ -90,7 +231,7 @@ async function startServer() {
     res.json({ status: 'ok', id: bookmark.id });
   });
 
-  // DELETE /api/bookmarks/:id OR POST /api/bookmarks/delete
+  // DELETE /api/bookmarks/:id OR POST /api/bookmarks/delete (Protected)
   const deleteBookmarkHandler = (id: string, res: express.Response) => {
     if (!id) {
       res.status(400).json({ status: 'error', message: 'Missing bookmark ID' });
@@ -101,17 +242,17 @@ async function startServer() {
     res.json({ status: 'ok', deletedId: id });
   };
 
-  apiRouter.delete('/bookmarks/:id', (req, res) => {
+  apiRouter.delete('/bookmarks/:id', requireAuth, (req, res) => {
     deleteBookmarkHandler(req.params.id, res);
   });
 
-  apiRouter.post('/bookmarks/delete', (req, res) => {
+  apiRouter.post('/bookmarks/delete', requireAuth, (req, res) => {
     const id = req.body?.id || (req.query?.id as string);
     deleteBookmarkHandler(id, res);
   });
 
-  // POST /api/categories
-  apiRouter.post('/categories', (req, res) => {
+  // POST /api/categories (Protected)
+  apiRouter.post('/categories', requireAuth, (req, res) => {
     const category = req.body;
     if (!category || !category.id) {
       res.status(400).json({ status: 'error', message: 'Invalid category payload' });
@@ -127,7 +268,7 @@ async function startServer() {
     res.json({ status: 'ok', id: category.id });
   });
 
-  // DELETE /api/categories/:id OR POST /api/categories/delete
+  // DELETE /api/categories/:id OR POST /api/categories/delete (Protected)
   const deleteCategoryHandler = (id: string, res: express.Response) => {
     if (!id) {
       res.status(400).json({ status: 'error', message: 'Missing category ID' });
@@ -140,36 +281,34 @@ async function startServer() {
     res.json({ status: 'ok', deletedId: id });
   };
 
-  apiRouter.delete('/categories/:id', (req, res) => {
+  apiRouter.delete('/categories/:id', requireAuth, (req, res) => {
     deleteCategoryHandler(req.params.id, res);
   });
 
-  apiRouter.post('/categories/delete', (req, res) => {
+  apiRouter.post('/categories/delete', requireAuth, (req, res) => {
     const id = req.body?.id || (req.query?.id as string);
     deleteCategoryHandler(id, res);
   });
 
-  // POST /api/settings
-  apiRouter.post('/settings', (req, res) => {
+  // POST /api/settings (Protected)
+  apiRouter.post('/settings', requireAuth, (req, res) => {
     const body = req.body || {};
-    settings = { ...settings, ...body };
-    if (body.adminPassword) {
-      adminPassword = body.adminPassword;
-    }
+    const safeBody = { ...body };
+    delete safeBody.adminPassword; // handled exclusively through /api/auth/password
+    settings = { ...settings, ...safeBody };
     version++;
     res.json({ status: 'ok' });
   });
 
-  // POST /api/sync
-  apiRouter.post('/sync', (req, res) => {
+  // POST /api/sync (Protected)
+  apiRouter.post('/sync', requireAuth, (req, res) => {
     const { categories: newCats, bookmarks: newBms, settings: newSettings } = req.body || {};
     if (Array.isArray(newCats)) categories = newCats;
     if (Array.isArray(newBms)) bookmarks = newBms;
     if (newSettings && typeof newSettings === 'object') {
-      settings = { ...settings, ...newSettings };
-      if (newSettings.adminPassword) {
-        adminPassword = newSettings.adminPassword;
-      }
+      const safeNewSettings = { ...newSettings };
+      delete safeNewSettings.adminPassword;
+      settings = { ...settings, ...safeNewSettings };
     }
     version++;
     res.json({ status: 'ok', synced: true });

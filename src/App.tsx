@@ -9,7 +9,6 @@ import { BookmarkModal } from './components/BookmarkModal';
 import { CategoryModal } from './components/CategoryModal';
 import { CategoryCardModal } from './components/CategoryCardModal';
 import { AuthModal } from './components/AuthModal';
-import { DEFAULT_CATEGORIES, DEFAULT_BOOKMARKS, DEFAULT_SETTINGS } from './data/defaultData';
 import { Layers, Image as ImageIcon, Sliders, Sun, Moon, Lock, Unlock, Plus, Sparkles, Smartphone } from 'lucide-react';
 
 export function App() {
@@ -18,6 +17,11 @@ export function App() {
   const [settings, setSettings] = useState<AcrylicSettings>(() => StorageService.getInitialLocalData().settings);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
   const [searchTagFilter, setSearchTagFilter] = useState<string | null>(null);
+
+  // Auth & Lock state
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => Boolean(StorageService.getAuthToken()));
+  const [hasAdminPassword, setHasAdminPassword] = useState<boolean>(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   // System Dark Mode auto detection
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
@@ -70,10 +74,6 @@ export function App() {
     themeMode: activeThemeMode,
   }), [settings, isDark, activeThemeMode]);
 
-  // Auth & Lock state
-  const [isUnlocked, setIsUnlocked] = useState(false);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-
   // Modal open states
   const [isAcrylicModalOpen, setIsAcrylicModalOpen] = useState(false);
   const [isWallpaperModalOpen, setIsWallpaperModalOpen] = useState(false);
@@ -85,20 +85,22 @@ export function App() {
   // Active editing bookmark
   const [editingBookmark, setEditingBookmark] = useState<Bookmark | null>(null);
 
-  // 1. Initial Data Loading (from Cloudflare D1 or local IndexedDB/localStorage fallback)
+  // 1. Initial Data Loading
   const loadInitialData = useCallback(async () => {
     try {
       const data = await StorageService.loadAllData();
 
-      if (data.categories && data.categories.length > 0) {
+      if (data.categories) {
         setCategories(data.categories);
       }
-      if (data.bookmarks && data.bookmarks.length > 0) {
+      if (data.bookmarks) {
         setBookmarks(data.bookmarks);
       }
       if (data.settings) {
         setSettings(data.settings);
       }
+      setHasAdminPassword(data.hasAdminPassword);
+      setIsUnlocked(data.isAuthenticated || !data.hasAdminPassword);
     } catch (err) {
       console.error('Failed loading data from storage:', err);
     }
@@ -106,6 +108,18 @@ export function App() {
 
   useEffect(() => {
     loadInitialData();
+  }, [loadInitialData]);
+
+  // Verify token on start
+  useEffect(() => {
+    StorageService.verifyToken().then((valid) => {
+      if (StorageService.getAuthToken() && !valid) {
+        // Token expired or invalid
+        StorageService.clearAuthToken();
+        setIsUnlocked(false);
+        loadInitialData();
+      }
+    });
   }, [loadInitialData]);
 
   // Sync effective isDark to <html> class for tailwind dark mode
@@ -120,12 +134,12 @@ export function App() {
   // 2. Settings updater
   const handleUpdateSettings = async (newSettings: Partial<AcrylicSettings>) => {
     const updated = { ...settings, ...newSettings };
+    delete updated.adminPassword;
     setSettings(updated);
     await StorageService.saveSettings(updated);
   };
 
   const handleToggleDarkMode = () => {
-    // Cycle theme modes: system -> light -> dark -> system
     let nextMode: 'light' | 'dark' | 'system' = 'light';
     if (activeThemeMode === 'system') {
       nextMode = 'light';
@@ -163,7 +177,6 @@ export function App() {
     if (selectedCategoryId === id) {
       setSelectedCategoryId('all');
     }
-    // Re-assign any bookmarks in this category to fallback category
     const fallbackId = updated[0]?.id || 'fav';
     const updatedBookmarks = bookmarks.map((b) =>
       b.categoryId === id ? { ...b, categoryId: fallbackId } : b
@@ -207,51 +220,42 @@ export function App() {
   };
 
   const handleOpenBookmark = async (bm: Bookmark) => {
-    // Open in new tab
     window.open(bm.url, '_blank', 'noopener,noreferrer');
-  };
-
-  // 5. Bulk Data imported (from JSON backup or D1 sync)
-  const handleDataImported = async (data: {
-    categories: Category[];
-    bookmarks: Bookmark[];
-    settings: AcrylicSettings;
-  }) => {
-    setCategories(data.categories);
-    setBookmarks(data.bookmarks);
-    setSettings(data.settings);
-    StorageService.saveLocalCategories(data.categories);
-    StorageService.saveLocalBookmarks(data.bookmarks);
-    StorageService.saveLocalSettings(data.settings);
-    await StorageService.bulkSyncToD1(data.categories, data.bookmarks, data.settings);
   };
 
   // Auth & Lock Logic
   const handleUnlock = useCallback(
-    (inputPwd: string) => {
-      if (settings.adminPassword && inputPwd === settings.adminPassword) {
+    async (inputPwd: string) => {
+      const res = await StorageService.login(inputPwd);
+      if (res.success) {
         setIsUnlocked(true);
+        await loadInitialData();
         return true;
       }
       return false;
     },
-    [settings.adminPassword]
+    [loadInitialData]
   );
 
   const handleSetPassword = useCallback(
-    async (newPassword: string) => {
-      const updated = { ...settings, adminPassword: newPassword };
-      setSettings(updated);
-      await StorageService.saveSettings(updated);
-      await StorageService.syncAdminPassword(newPassword);
-      setIsUnlocked(true);
+    async (newPassword: string, currentPassword?: string) => {
+      const res = await StorageService.setAdminPassword(newPassword, currentPassword);
+      if (res.success) {
+        setIsUnlocked(true);
+        setHasAdminPassword(true);
+        await loadInitialData();
+      } else {
+        throw new Error(res.message || '设置密码失败');
+      }
     },
-    [settings]
+    [loadInitialData]
   );
 
-  const handleLock = useCallback(() => {
+  const handleLock = useCallback(async () => {
+    StorageService.clearAuthToken();
     setIsUnlocked(false);
-  }, []);
+    await loadInitialData();
+  }, [loadInitialData]);
 
   // Filter categories and bookmarks based on auth state
   const visibleCategories = useMemo(() => {
@@ -277,7 +281,7 @@ export function App() {
     }
   }, [isUnlocked, selectedCategoryId, categories]);
 
-  // 6. Compute counts per category
+  // Compute counts per category
   const bookmarkCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const b of visibleBookmarks) {
@@ -288,7 +292,7 @@ export function App() {
 
   return (
     <div className={`relative w-full h-screen h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col font-sans select-none ${isDark ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-800'}`}>
-      {/* 1. Fullscreen Panoramic Background Image ("背景图") */}
+      {/* 1. Fullscreen Panoramic Background Image */}
       <div
         className="fixed inset-0 z-0 bg-cover bg-center transition-all duration-700 pointer-events-none transform scale-105"
         style={{
@@ -297,22 +301,22 @@ export function App() {
         }}
       />
 
-      {/* Subtle Ambient Light or Dark Tint Gradients */}
+      {/* Ambient Tint Gradients */}
       {isDark ? (
         <div className="fixed inset-0 z-0 bg-slate-950/50 backdrop-contrast-125 transition-opacity duration-500 pointer-events-none" />
       ) : (
         <div className="fixed inset-0 z-0 bg-gradient-to-t from-white/30 via-transparent to-white/20 pointer-events-none" />
       )}
 
-      {/* 2. Main Content Container matching layout */}
+      {/* 2. Main Content Container */}
       <div className="relative z-10 w-full h-full max-h-full flex flex-col p-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5 lg:p-6 overflow-hidden max-w-[1800px] mx-auto min-h-0">
-        {/* Mobile Header Bar (shown on smaller screens) */}
+        {/* Mobile Header Bar */}
         <div className={`lg:hidden flex items-center justify-between p-2.5 mb-2.5 rounded-2xl backdrop-blur-xl border shadow-md transition-colors ${
           isDark
             ? 'bg-slate-900/85 border-slate-700/80 text-slate-100'
             : 'bg-white/85 border-white/90 text-slate-800'
         }`}>
-          {/* Brand header on mobile top bar */}
+          {/* Brand header */}
           <div className="flex items-center gap-2 px-1 py-1 text-xs font-bold select-none">
             <div className="w-7 h-7 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 flex items-center justify-center text-white shadow-xs">
               <Sparkles className="w-4 h-4" />
@@ -320,12 +324,12 @@ export function App() {
             <span className="font-bold text-sm tracking-tight">轻阅导航</span>
           </div>
 
-          {/* Center/Right quick action buttons */}
+          {/* Quick action buttons */}
           <div className="flex items-center gap-1.5">
             {/* Lock status */}
             <button
               onClick={() => setIsAuthModalOpen(true)}
-              title={isUnlocked ? '已登录管理模式' : '点击密码解锁'}
+              title={isUnlocked ? '已登录管理模式 (Token 有效)' : '点击密码解锁'}
               className={`p-2 rounded-xl transition-all cursor-pointer active:scale-95 border ${
                 isUnlocked
                   ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
@@ -386,7 +390,7 @@ export function App() {
 
         {/* Desktop Dual-Panel Layout: Left Sidebar + Right Main Board */}
         <div className="flex-1 min-h-0 flex gap-5 items-stretch relative overflow-hidden">
-          {/* Left Vertical Acrylic Board ("亚克力背板") */}
+          {/* Left Vertical Acrylic Board */}
           <div className="hidden lg:flex h-full min-h-0">
             <AcrylicSidebar
               categories={categories}
@@ -463,7 +467,7 @@ export function App() {
             </div>
           )}
 
-          {/* Right Wide Acrylic Main Board ("亚克力背板") */}
+          {/* Right Wide Acrylic Main Board */}
           <AcrylicMainBoard
             categories={categories}
             selectedCategoryId={selectedCategoryId}
@@ -514,7 +518,7 @@ export function App() {
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         isUnlocked={isUnlocked}
-        adminPassword={settings.adminPassword}
+        hasAdminPassword={hasAdminPassword}
         onUnlock={handleUnlock}
         onSetPassword={handleSetPassword}
         onLock={handleLock}
