@@ -6,7 +6,7 @@ interface AuthModalProps {
   onClose: () => void;
   isUnlocked: boolean;
   hasAdminPassword?: boolean;
-  onUnlock: (password: string) => Promise<boolean> | boolean;
+  onUnlock: (password: string, remember?: boolean) => Promise<boolean> | boolean;
   onSetPassword: (newPassword: string, currentPassword?: string) => Promise<void>;
   onLock: () => void;
   darkMode?: boolean;
@@ -26,6 +26,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -37,6 +38,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setCurrentPassword('');
     setErrorMsg('');
     setSuccessMsg('');
+    setRememberMe(true);
     setIsLoading(false);
     setIsChangingPassword(false);
   }, [isOpen, isUnlocked]);
@@ -54,7 +56,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setIsLoading(true);
     try {
-      const success = await onUnlock(password);
+      const success = await onUnlock(password, rememberMe);
       if (success) {
         onClose();
       } else {
@@ -200,11 +202,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className={`p-4 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
                 <div className="flex items-center gap-2 text-xs font-bold text-emerald-500 mb-1">
                   <ShieldCheck className="w-4 h-4" />
-                  <span>已登录 (管理员 Token 鉴权有效)</span>
+                  <span>已登录 (管理员鉴权有效)</span>
                 </div>
                 <p className={`text-xs leading-relaxed ${darkMode ? 'text-slate-400' : 'text-slate-600'}`}>
                   您现在享有完整权限，可以管理所有网址、私密分类，数据写入请求会自动附带服务端授权 Token。
                 </p>
+              </div>
+
+              {/* Cookie Persistent Status Card */}
+              <div className={`p-3.5 rounded-2xl border flex items-center gap-3 ${darkMode ? 'bg-slate-800/50 border-slate-700/80' : 'bg-sky-50/70 border-sky-100'}`}>
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-lg shrink-0">
+                  🍪
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className={`text-xs font-bold ${darkMode ? 'text-slate-200' : 'text-slate-800'}`}>Cookie 免密保持：</span>
+                    <span className="text-emerald-500 text-xs font-bold bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">已启用 (30 天有效)</span>
+                  </div>
+                  <p className={`text-[11px] leading-normal mt-0.5 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                    已在当前浏览器写入安全 Cookie，关闭网页或刷新无需重复输入密码即可直接管理。
+                  </p>
+                </div>
               </div>
 
               {!isChangingPassword ? (
@@ -231,7 +249,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-md shadow-amber-500/20 active:scale-95 transition-all cursor-pointer"
                   >
                     <LogOut className="w-4 h-4" />
-                    <span>锁定并销毁 Token (只读访客模式)</span>
+                    <span>锁定并清除 Cookie (退出管理模式)</span>
                   </button>
                 </div>
               ) : (
@@ -351,6 +369,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               </div>
 
+              {/* Cookie Remember Me Option */}
+              <label className="flex items-center gap-2 cursor-pointer select-none py-1">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 rounded text-sky-500 focus:ring-sky-500/40 border-slate-300 dark:border-slate-600 cursor-pointer"
+                />
+                <span className={`text-xs font-medium ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>
+                  记住登录状态 (Cookie 保存 30 天，无需每次重复登录)
+                </span>
+              </label>
+
               <div className="flex items-center justify-between pt-2">
                 <button
                   type="button"
@@ -376,6 +407,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <form onSubmit={handleSetPasswordSubmit} className="space-y-4">
               <div className={`p-3 rounded-2xl border text-xs ${darkMode ? 'bg-sky-950/40 border-sky-800/50 text-sky-300' : 'bg-sky-50 border-sky-200 text-sky-800'}`}>
                 系统检测到尚未设置密码。请为系统设定主密码，设定后私密分类将被服务端安全屏蔽，修改或删除数据时必须经过 Token 鉴权。
+              </div>
+
+              {/* Cookie notice for initial setup */}
+              <div className={`p-2.5 rounded-xl border text-[11px] flex items-center gap-2 font-medium ${darkMode ? 'bg-slate-800/80 border-slate-700 text-slate-300' : 'bg-slate-100/80 border-slate-200 text-slate-600'}`}>
+                <span className="text-base shrink-0">🍪</span>
+                <span>设定密码后系统会自动保存 30 天免密登录 Cookie，下次访问无需重新登录。</span>
               </div>
 
               <div>

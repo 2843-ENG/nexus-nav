@@ -28,20 +28,54 @@ export class StorageService {
   private static settingsDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   private static pendingSettings: Partial<AcrylicSettings> | null = null;
 
-  // Token Management
+  // Token & Cookie Management
   static getAuthToken(): string | null {
     try {
-      return localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+      const localToken = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+      if (localToken && localToken.trim()) {
+        return localToken.trim();
+      }
     } catch {
-      return null;
+      // localStorage may fail in restricted sandbox
     }
+
+    // Fallback: check document.cookie for auth_token
+    try {
+      if (typeof document !== 'undefined' && document.cookie) {
+        const match = document.cookie.match(/(?:^|;\s*)auth_token=([^;]+)/);
+        if (match && match[1]) {
+          const cookieToken = decodeURIComponent(match[1].trim());
+          if (cookieToken) {
+            // Restore to localStorage for instant access
+            try {
+              localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, cookieToken);
+            } catch {}
+            return cookieToken;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Failed reading auth token from cookie', e);
+    }
+
+    return null;
   }
 
-  static setAuthToken(token: string) {
+  static setAuthToken(token: string, remember: boolean = true) {
+    if (!token) return;
     try {
       localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, token);
     } catch (e) {
       console.warn('Failed to save auth token to localStorage', e);
+    }
+
+    try {
+      if (typeof document !== 'undefined') {
+        const maxAge = remember ? 30 * 24 * 60 * 60 : 24 * 60 * 60; // 30 days or 1 day
+        document.cookie = `auth_token=${encodeURIComponent(token)}; path=/; max-age=${maxAge}; SameSite=Lax`;
+      }
+    } catch (e) {
+      console.warn('Failed to save auth token to cookie', e);
     }
   }
 
@@ -50,7 +84,38 @@ export class StorageService {
       localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
       localStorage.removeItem(STORAGE_KEYS.ETAG);
     } catch (e) {
-      console.warn('Failed to clear auth token', e);
+      console.warn('Failed to clear auth token from localStorage', e);
+    }
+
+    try {
+      if (typeof document !== 'undefined') {
+        document.cookie = 'auth_token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
+      }
+    } catch (e) {
+      console.warn('Failed to clear auth token cookie', e);
+    }
+  }
+
+  static hasAuthCookie(): boolean {
+    try {
+      if (typeof document === 'undefined' || !document.cookie) return false;
+      return /(?:^|;\s*)auth_token=/.test(document.cookie);
+    } catch {
+      return false;
+    }
+  }
+
+  static async logout(): Promise<void> {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: this.getAuthHeaders(),
+      });
+    } catch (err) {
+      console.warn('Logout request failed:', err);
+    } finally {
+      this.clearAuthToken();
     }
   }
 
@@ -156,7 +221,7 @@ export class StorageService {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const response = await fetch('/api/data', { headers });
+      const response = await fetch('/api/data', { headers, credentials: 'include' });
 
       if (response.status === 304) {
         isCloudflareD1Active = true;
@@ -207,19 +272,26 @@ export class StorageService {
     };
   }
 
-  // Login with admin password
-  static async login(password: string): Promise<{ success: boolean; message?: string }> {
+  // Login with admin password (supports 30-day Cookie persistence)
+  static async login(
+    password: string,
+    remember: boolean = true
+  ): Promise<{ success: boolean; message?: string }> {
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, remember }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.status === 'ok' && data.token) {
-        this.setAuthToken(data.token);
+        this.setAuthToken(data.token, remember);
         this.isD1Connected = true;
-        return { success: true, message: data.message || '登录成功' };
+        return {
+          success: true,
+          message: data.message || (remember ? '登录成功并已记录 30 天 Cookie' : '登录成功'),
+        };
       }
       return { success: false, message: data.message || '密码错误，请重试' };
     } catch (e: any) {
@@ -236,16 +308,17 @@ export class StorageService {
       const headers = this.getAuthHeaders();
       const res = await fetch('/api/auth/password', {
         method: 'POST',
+        credentials: 'include',
         headers,
         body: JSON.stringify({ password: newPassword, currentPassword }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.status === 'ok') {
         if (data.token) {
-          this.setAuthToken(data.token);
+          this.setAuthToken(data.token, true);
         }
         localStorage.setItem(STORAGE_KEYS.HAS_ADMIN_PASSWORD, 'true');
-        return { success: true, message: data.message || '密码设置成功' };
+        return { success: true, message: data.message || '密码设置成功并已保持登录状态' };
       }
       return { success: false, message: data.message || '设置密码失败' };
     } catch (e: any) {
@@ -256,10 +329,10 @@ export class StorageService {
   // Check token validity
   static async verifyToken(): Promise<boolean> {
     const token = this.getAuthToken();
-    if (!token) return false;
     try {
       const res = await fetch('/api/auth/verify', {
         method: 'POST',
+        credentials: 'include',
         headers: this.getAuthHeaders(),
       });
       if (res.ok) {
@@ -268,7 +341,7 @@ export class StorageService {
       }
       return false;
     } catch {
-      return false;
+      return Boolean(token);
     }
   }
 
@@ -280,7 +353,7 @@ export class StorageService {
     }
 
     try {
-      const res = await fetch('/api/health');
+      const res = await fetch('/api/health', { credentials: 'include' });
       if (res.ok) {
         const json = await res.json().catch(() => ({}));
         const active = json?.isD1Bound !== false;
@@ -351,6 +424,7 @@ export class StorageService {
     try {
       const res = await fetch('/api/categories', {
         method: 'POST',
+        credentials: 'include',
         headers: this.getAuthHeaders(),
         body: JSON.stringify(category),
       });
@@ -369,6 +443,7 @@ export class StorageService {
     try {
       const res = await fetch(`/api/categories/${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        credentials: 'include',
         headers: this.getAuthHeaders(),
       });
       if (res.ok) {
@@ -377,6 +452,7 @@ export class StorageService {
       }
       const fallbackRes = await fetch('/api/categories/delete', {
         method: 'POST',
+        credentials: 'include',
         headers: this.getAuthHeaders(),
         body: JSON.stringify({ id }),
       });
@@ -395,6 +471,7 @@ export class StorageService {
     try {
       const res = await fetch('/api/bookmarks', {
         method: 'POST',
+        credentials: 'include',
         headers: this.getAuthHeaders(),
         body: JSON.stringify(bookmark),
       });
@@ -413,6 +490,7 @@ export class StorageService {
     try {
       const res = await fetch(`/api/bookmarks/${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        credentials: 'include',
         headers: this.getAuthHeaders(),
       });
       if (res.ok) {
@@ -421,6 +499,7 @@ export class StorageService {
       }
       const fallbackRes = await fetch('/api/bookmarks/delete', {
         method: 'POST',
+        credentials: 'include',
         headers: this.getAuthHeaders(),
         body: JSON.stringify({ id }),
       });
@@ -441,6 +520,7 @@ export class StorageService {
       delete safe.adminPassword;
       const res = await fetch('/api/settings', {
         method: 'POST',
+        credentials: 'include',
         headers: this.getAuthHeaders(),
         body: JSON.stringify(safe),
       });
@@ -462,6 +542,7 @@ export class StorageService {
       delete safeSettings.adminPassword;
       const res = await fetch('/api/sync', {
         method: 'POST',
+        credentials: 'include',
         headers: this.getAuthHeaders(),
         body: JSON.stringify({ categories, bookmarks, settings: safeSettings }),
       });

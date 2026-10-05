@@ -1,0 +1,486 @@
+{
+  "categories": [
+    {
+      "id": "fav",
+      "name": "常用推荐",
+      "iconName": "Star",
+      "sortOrder": 1
+    },
+    {
+      "id": "ai",
+      "name": "人工智能",
+      "iconName": "Sparkles",
+      "sortOrder": 2
+    },
+    {
+      "id": "dev",
+      "name": "开发编程",
+      "iconName": "Code2",
+      "sortOrder": 3
+    },
+    {
+      "id": "design",
+      "name": "设计美工",
+      "iconName": "Palette",
+      "sortOrder": 4
+    },
+    {
+      "id": "tools",
+      "name": "实用工具",
+      "iconName": "Wrench",
+      "sortOrder": 5
+    },
+    {
+      "id": "read",
+      "name": "资讯阅读",
+      "iconName": "Newspaper",
+      "sortOrder": 6
+    },
+    {
+      "id": "media",
+      "name": "影视娱乐",
+      "iconName": "Monitor",
+      "sortOrder": 7
+    },
+    {
+      "id": "office",
+      "name": "效率办公",
+      "iconName": "Briefcase",
+      "sortOrder": 8
+    }
+  ],
+  "bookmarks": [
+    {
+      "id": "bm-bilibili",
+      "title": "哔哩哔哩",
+      "url": "https://www.bilibili.com",
+      "description": "国内知名的弹幕视频分享网站，优质创作者社区",
+      "categoryId": "fav",
+      "icon": "https://www.bilibili.com/favicon.ico",
+      "isPinned": true,
+      "clicks": 128,
+      "tags": [
+        "视频",
+        "社区",
+        "娱乐"
+      ],
+      "createdAt": 1700000001000
+    },
+    {
+      "id": "bm-github",
+      "title": "GitHub",
+      "url": "https://github.com",
+      "description": "全球领先的软件开发与代码托管平台",
+      "categoryId": "fav",
+      "icon": "https://github.githubassets.com/favicons/favicon.png",
+      "isPinned": true,
+      "clicks": 256,
+      "tags": [
+        "开源",
+        "代码",
+        "Git"
+      ],
+      "createdAt": 1700000002000
+    },
+    {
+      "id": "bm-zhihu",
+      "title": "知乎",
+      "url": "https://www.zhihu.com",
+      "description": "中文互联网高质量问答社区和创作者聚集地",
+      "categoryId": "fav",
+      "icon": "https://static.zhihu.com/heifetz/favicon.ico",
+      "isPinned": false,
+      "clicks": 89,
+      "tags": [
+        "问答",
+        "知识",
+        "社区"
+      ],
+      "createdAt": 1700000003000
+    },
+    {
+      "id": "bm-v2ex",
+      "title": "V2EX",
+      "url": "https://www.v2ex.com",
+      "description": "创意工作者和程序员的极客交流社区",
+      "categoryId": "fav",
+      "icon": "https://www.v2ex.com/favicon.ico",
+      "isPinned": false,
+      "clicks": 74,
+      "tags": [
+        "技术",
+        "极客",
+        "论坛"
+      ],
+      "createdAt": 1700000004000
+    },
+    {
+      "id": "bm-sspai",
+      "title": "少数派",
+      "url": "https://sspai.com",
+      "description": "高效工作，品质生活数字消费指南与生活方式分享",
+      "categoryId": "fav",
+      "icon": "https://sspai.com/favicon.ico",
+      "isPinned": false,
+      "clicks": 65,
+      "tags": [
+        "数字",
+        "效率",
+        "生活"
+      ],
+      "createdAt": 1700000005000
+    },
+    {
+      "id": "bm-juejin",
+      "title": "稀土掘金",
+      "url": "https://juejin.cn",
+      "description": "面向全球中文开发者的技术交流与成长社区",
+      "categoryId": "fav",
+      "icon": "https://lf3-cdn-tos.bytescm.com/obj/static/xitu_juejin_web/static/favicons/favicon-32x32.png",
+      "isPinned": false,
+      "clicks": 52,
+      "tags": [
+        "前端",
+        "后端",
+        "技术"
+      ],
+      "createdAt": 1700000006000
+    },
+    {
+      "id": "bm-chatgpt",
+      "title": "ChatGPT",
+      "url": "https://chatgpt.com",
+      "description": "OpenAI 出品的高智能 AI 对话与生产力助手",
+      "categoryId": "ai",
+      "icon": "https://oaistatic-cdn.azureedge.net/chatgpt/favicon.ico",
+      "isPinned": true,
+      "clicks": 340,
+      "tags": [
+        "AI",
+        "大模型",
+        "OpenAI"
+      ],
+      "createdAt": 1700000010000
+    },
+    {
+      "id": "bm-claude",
+      "title": "Claude",
+      "url": "https://claude.ai",
+      "description": "Anthropic 打造的具备超强逻辑、长文本与编程能力的 AI",
+      "categoryId": "ai",
+      "icon": "https://claude.ai/favicon.ico",
+      "isPinned": true,
+      "clicks": 290,
+      "tags": [
+        "AI",
+        "编程",
+        "长文本"
+      ],
+      "createdAt": 1700000011000
+    },
+    {
+      "id": "bm-deepseek",
+      "title": "DeepSeek 深度求索",
+      "url": "https://www.deepseek.com",
+      "description": "强大开源的高性价比推理与编程大语言模型",
+      "categoryId": "ai",
+      "icon": "https://www.deepseek.com/favicon.ico",
+      "isPinned": true,
+      "clicks": 410,
+      "tags": [
+        "国产AI",
+        "开源",
+        "推理"
+      ],
+      "createdAt": 1700000012000
+    },
+    {
+      "id": "bm-kimi",
+      "title": "Kimi 智能助手",
+      "url": "https://kimi.moonshot.cn",
+      "description": "月之暗面超长无损上下文长文本 AI 助手",
+      "categoryId": "ai",
+      "icon": "https://kimi.moonshot.cn/favicon.ico",
+      "isPinned": false,
+      "clicks": 180,
+      "tags": [
+        "长文本",
+        "阅读",
+        "国产AI"
+      ],
+      "createdAt": 1700000013000
+    },
+    {
+      "id": "bm-gemini",
+      "title": "Google Gemini",
+      "url": "https://gemini.google.com",
+      "description": "Google 原生多模态 AI 智能体与创作助手",
+      "categoryId": "ai",
+      "icon": "https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg",
+      "isPinned": false,
+      "clicks": 165,
+      "tags": [
+        "多模态",
+        "Google",
+        "AI"
+      ],
+      "createdAt": 1700000014000
+    },
+    {
+      "id": "bm-vercel",
+      "title": "Vercel",
+      "url": "https://vercel.com",
+      "description": "前端极速部署与 Serverless 全球边缘云平台",
+      "categoryId": "dev",
+      "icon": "https://vercel.com/favicon.ico",
+      "isPinned": false,
+      "clicks": 95,
+      "tags": [
+        "部署",
+        "Next.js",
+        "云服务"
+      ],
+      "createdAt": 1700000020000
+    },
+    {
+      "id": "bm-cloudflare",
+      "title": "Cloudflare",
+      "url": "https://www.cloudflare.com",
+      "description": "全球网络安全、CDN 加速与边缘无服务器计算 Workers / D1",
+      "categoryId": "dev",
+      "icon": "https://www.cloudflare.com/favicon.ico",
+      "isPinned": false,
+      "clicks": 110,
+      "tags": [
+        "CDN",
+        "边缘计算",
+        "D1"
+      ],
+      "createdAt": 1700000021000
+    },
+    {
+      "id": "bm-mdn",
+      "title": "MDN Web Docs",
+      "url": "https://developer.mozilla.org",
+      "description": "权威详尽的 Web 开发、JavaScript / HTML / CSS 技术文档",
+      "categoryId": "dev",
+      "icon": "https://developer.mozilla.org/favicon-48x48.png",
+      "isPinned": false,
+      "clicks": 88,
+      "tags": [
+        "文档",
+        "前端",
+        "Web"
+      ],
+      "createdAt": 1700000022000
+    },
+    {
+      "id": "bm-stackoverflow",
+      "title": "Stack Overflow",
+      "url": "https://stackoverflow.com",
+      "description": "全球最大的程序员互助问答与代码疑难解答平台",
+      "categoryId": "dev",
+      "icon": "https://cdn.sstatic.net/Sites/stackoverflow/Img/favicon.ico",
+      "isPinned": false,
+      "clicks": 72,
+      "tags": [
+        "问答",
+        "Debug",
+        "编程"
+      ],
+      "createdAt": 1700000023000
+    },
+    {
+      "id": "bm-figma",
+      "title": "Figma",
+      "url": "https://www.figma.com",
+      "description": "下一代协同 UI/UX 界面原型与交互设计工具",
+      "categoryId": "design",
+      "icon": "https://static.figma.com/app/icon/1/favicon.png",
+      "isPinned": true,
+      "clicks": 210,
+      "tags": [
+        "UI",
+        "原型",
+        "协同"
+      ],
+      "createdAt": 1700000030000
+    },
+    {
+      "id": "bm-dribbble",
+      "title": "Dribbble",
+      "url": "https://dribbble.com",
+      "description": "全球顶级设计师作品展示与创意灵感聚集地",
+      "categoryId": "design",
+      "icon": "https://cdn.dribbble.com/assets/favicon-b38525134603b9513174ec887944bde25986d553e4c1f8c0344a9082f76f30e3.ico",
+      "isPinned": false,
+      "clicks": 85,
+      "tags": [
+        "灵感",
+        "插画",
+        "作品集"
+      ],
+      "createdAt": 1700000031000
+    },
+    {
+      "id": "bm-iconfont",
+      "title": "Iconfont 矢量图标库",
+      "url": "https://www.iconfont.cn",
+      "description": "阿里巴巴打造的海量矢量图标与设计资源平台",
+      "categoryId": "design",
+      "icon": "https://img.alicdn.com/imgextra/i4/O1CN01Z5paLz1O0zuCC7osS_!!6000000001644-55-tps-83-82.svg",
+      "isPinned": false,
+      "clicks": 140,
+      "tags": [
+        "图标",
+        "矢量",
+        "阿里"
+      ],
+      "createdAt": 1700000032000
+    },
+    {
+      "id": "bm-deepl",
+      "title": "DeepL 翻译",
+      "url": "https://www.deepl.com/translator",
+      "description": "精准自然的高质量多语言神经网络在线翻译器",
+      "categoryId": "tools",
+      "icon": "https://www.deepl.com/img/favicon/favicon_96.png",
+      "isPinned": true,
+      "clicks": 220,
+      "tags": [
+        "翻译",
+        "多语言",
+        "效率"
+      ],
+      "createdAt": 1700000040000
+    },
+    {
+      "id": "bm-tinypng",
+      "title": "TinyPNG 图片压缩",
+      "url": "https://tinypng.com",
+      "description": "智能有损与无损 WebP / PNG / JPEG 图片极速压缩工具",
+      "categoryId": "tools",
+      "icon": "https://tinypng.com/images/apple-touch-icon.png",
+      "isPinned": false,
+      "clicks": 130,
+      "tags": [
+        "图片压缩",
+        "优化",
+        "实用"
+      ],
+      "createdAt": 1700000041000
+    },
+    {
+      "id": "bm-weread",
+      "title": "微信读书",
+      "url": "https://weread.qq.com",
+      "description": "高品质正版电子书阅读平台与深度书评社区",
+      "categoryId": "read",
+      "icon": "https://weread.qq.com/favicon.ico",
+      "isPinned": false,
+      "clicks": 115,
+      "tags": [
+        "阅读",
+        "电子书",
+        "腾讯"
+      ],
+      "createdAt": 1700000050000
+    },
+    {
+      "id": "bm-douban",
+      "title": "豆瓣",
+      "url": "https://www.douban.com",
+      "description": "记录你的书影音生活，提供可信赖的评分与文化社群",
+      "categoryId": "read",
+      "icon": "https://img1.doubanio.com/favicon.ico",
+      "isPinned": false,
+      "clicks": 98,
+      "tags": [
+        "书影音",
+        "评分",
+        "社区"
+      ],
+      "createdAt": 1700000051000
+    },
+    {
+      "id": "bm-youtube",
+      "title": "YouTube",
+      "url": "https://www.youtube.com",
+      "description": "全球最大的在线视频分享与播客平台",
+      "categoryId": "media",
+      "icon": "https://www.youtube.com/favicon.ico",
+      "isPinned": false,
+      "clicks": 170,
+      "tags": [
+        "视频",
+        "4K",
+        "全球"
+      ],
+      "createdAt": 1700000060000
+    },
+    {
+      "id": "bm-spotify",
+      "title": "Spotify",
+      "url": "https://open.spotify.com",
+      "description": "跨平台高品质流媒体音乐与全球流行播客平台",
+      "categoryId": "media",
+      "icon": "https://open.spotifycdn.com/cdn/images/favicon.0f31d2ea.ico",
+      "isPinned": false,
+      "clicks": 105,
+      "tags": [
+        "音乐",
+        "播客",
+        "流媒体"
+      ],
+      "createdAt": 1700000061000
+    },
+    {
+      "id": "bm-notion",
+      "title": "Notion",
+      "url": "https://www.notion.so",
+      "description": "一体化文档、个人知识库、项目管理与笔记工作空间",
+      "categoryId": "office",
+      "icon": "https://www.notion.so/images/favicon.ico",
+      "isPinned": true,
+      "clicks": 195,
+      "tags": [
+        "笔记",
+        "知识库",
+        "协同"
+      ],
+      "createdAt": 1700000070000
+    },
+    {
+      "id": "bm-yuque",
+      "title": "语雀",
+      "url": "https://www.yuque.com",
+      "description": "阿里巴巴打造的云端专业知识库与团队文档写作平台",
+      "categoryId": "office",
+      "icon": "https://gw.alipayobjects.com/zos/rmsportal/UTjFYEzMSYVwKSeqRrZX.png",
+      "isPinned": false,
+      "clicks": 92,
+      "tags": [
+        "知识库",
+        "文档",
+        "团队"
+      ],
+      "createdAt": 1700000071000
+    }
+  ],
+  "settings": {
+    "opacity": 0.82,
+    "blur": 18,
+    "cardOpacity": 0.68,
+    "borderStrength": 0.45,
+    "backgroundUrl": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=2560&auto=format&fit=crop&q=85",
+    "backgroundBlur": 0,
+    "backgroundBrightness": 100,
+    "searchEngine": "baidu",
+    "openInNewTab": true,
+    "darkMode": false,
+    "themeMode": "system"
+  },
+  "adminPasswordHash": "fd7ed5826ebcd046cfc8c09196114790a5ed49a198f8a3b7831b96bba082e8ac",
+  "version": 2,
+  "updatedAt": 1791187511517
+}

@@ -58,8 +58,15 @@ function extractToken(request: Request): string | null {
     return authHeader.slice(7).trim();
   }
   const tokenHeader = request.headers.get('x-auth-token');
-  if (tokenHeader) {
+  if (tokenHeader && tokenHeader.trim()) {
     return tokenHeader.trim();
+  }
+  const cookieHeader = request.headers.get('Cookie');
+  if (cookieHeader) {
+    const match = cookieHeader.match(/(?:^|;\s*)auth_token=([^;]+)/);
+    if (match && match[1]) {
+      return decodeURIComponent(match[1].trim());
+    }
   }
   const url = new URL(request.url);
   return url.searchParams.get('token');
@@ -224,20 +231,41 @@ export const onRequest: any = async (context: {
     // 1. POST /api/auth/login
     if (request.method === 'POST' && path === 'auth/login') {
       const body = (await request.json().catch(() => ({}))) as any;
-      const { password = '' } = body;
+      const { password = '', remember = true } = body;
+      const maxAge = (remember ? 30 : 1) * 24 * 60 * 60;
 
       if (!hasAdminPassword) {
         const issuedToken = await generateToken(secret);
-        return new Response(JSON.stringify({ status: 'ok', token: issuedToken, message: '登录成功' }), { headers: corsHeaders });
+        return new Response(JSON.stringify({ status: 'ok', token: issuedToken, message: '登录成功', cookieEnabled: true }), {
+          headers: {
+            ...corsHeaders,
+            'Set-Cookie': `auth_token=${encodeURIComponent(issuedToken)}; Path=/; Max-Age=${maxAge}; SameSite=Lax`,
+          },
+        });
       }
 
       const inputHash = await sha256(`${PASSWORD_SALT}:${password}`);
       if (inputHash === adminPasswordHash) {
         const issuedToken = await generateToken(secret);
-        return new Response(JSON.stringify({ status: 'ok', token: issuedToken, message: '验证成功' }), { headers: corsHeaders });
+        return new Response(JSON.stringify({ status: 'ok', token: issuedToken, message: '验证成功并已写入免密登录 Cookie (30天)', cookieEnabled: true }), {
+          headers: {
+            ...corsHeaders,
+            'Set-Cookie': `auth_token=${encodeURIComponent(issuedToken)}; Path=/; Max-Age=${maxAge}; SameSite=Lax`,
+          },
+        });
       } else {
         return new Response(JSON.stringify({ status: 'error', message: '密码错误，请重新输入' }), { status: 401, headers: corsHeaders });
       }
+    }
+
+    // 1.1 POST /api/auth/logout
+    if (request.method === 'POST' && path === 'auth/logout') {
+      return new Response(JSON.stringify({ status: 'ok', message: '已安全退出登录并清除 Cookie' }), {
+        headers: {
+          ...corsHeaders,
+          'Set-Cookie': 'auth_token=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax',
+        },
+      });
     }
 
     // 2. GET or POST /api/auth/verify
@@ -279,7 +307,12 @@ export const onRequest: any = async (context: {
       ).bind(newHash, now, now).run();
 
       const newToken = await generateToken(secret);
-      return new Response(JSON.stringify({ status: 'ok', token: newToken, message: '管理密码已成功设置' }), { headers: corsHeaders });
+      return new Response(JSON.stringify({ status: 'ok', token: newToken, message: '管理密码已成功设置并保持登录状态', cookieEnabled: true }), {
+        headers: {
+          ...corsHeaders,
+          'Set-Cookie': `auth_token=${encodeURIComponent(newToken)}; Path=/; Max-Age=2592000; SameSite=Lax`,
+        },
+      });
     }
 
     // 4. GET /api/data - fetch categories, bookmarks, settings (strictly filtered)

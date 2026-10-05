@@ -225,8 +225,8 @@ export function App() {
 
   // Auth & Lock Logic
   const handleUnlock = useCallback(
-    async (inputPwd: string) => {
-      const res = await StorageService.login(inputPwd);
+    async (inputPwd: string, remember: boolean = true) => {
+      const res = await StorageService.login(inputPwd, remember);
       if (res.success) {
         setIsUnlocked(true);
         await loadInitialData();
@@ -252,7 +252,7 @@ export function App() {
   );
 
   const handleLock = useCallback(async () => {
-    StorageService.clearAuthToken();
+    await StorageService.logout();
     setIsUnlocked(false);
     await loadInitialData();
   }, [loadInitialData]);
