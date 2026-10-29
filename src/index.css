@@ -54,3 +54,10 @@ body,
   display: none; /* Chrome, Safari, Opera */
 }
 
+/* Touch device support: ensure action controls are never hidden on devices without mouse hover */
+@media (hover: none), (pointer: coarse) {
+  .touch-always-visible {
+    opacity: 1 !important;
+  }
+}
+

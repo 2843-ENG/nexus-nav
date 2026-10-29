@@ -494,9 +494,9 @@ export const CategoryCardModal: React.FC<CategoryCardModalProps> = ({
                     </div>
                   )}
 
-                  {/* Desktop hover actions (non-intrusive on desktop only) */}
-                  {!isManageMode && (
-                    <div className="absolute top-2 right-2 hidden sm:flex items-center gap-1 z-10">
+                  {/* Desktop hover actions (only when unlocked and actively hovered with mouse pointer) */}
+                  {!isManageMode && isUnlocked && (
+                    <div className="absolute top-2 right-2 hidden sm:flex items-center gap-1 z-10 pointer-events-none group-hover:pointer-events-auto">
                       <button
                         type="button"
                         onClick={(e) => handleDelete(cat, e)}

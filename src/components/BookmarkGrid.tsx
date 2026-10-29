@@ -392,17 +392,34 @@ export const BookmarkGrid: React.FC<BookmarkGridProps> = ({
                   </div>
                 </div>
 
-                {/* Footer: Action Buttons on Hover */}
+                {/* Footer: Action Buttons & Domain */}
                 <div
-                  className={`flex items-center justify-end mt-2.5 pt-2 border-t text-[11px] min-h-[26px] ${
+                  className={`flex items-center justify-between mt-2.5 pt-2 border-t text-[11px] min-h-[30px] ${
                     isDark
                       ? 'border-slate-700/50 text-slate-400'
-                      : 'border-slate-200/40 text-slate-400'
+                      : 'border-slate-200/60 text-slate-400'
                   }`}
                 >
-                  {/* Actions (always visible on mobile touch, group-hover on desktop) */}
+                  {/* Website Domain Hostname */}
+                  <span className={`text-[10px] truncate max-w-[120px] font-mono select-none ${
+                    isDark ? 'text-slate-400/80' : 'text-slate-400'
+                  }`}>
+                    {(() => {
+                      try {
+                        return new URL(bm.url).hostname.replace(/^www\./, '');
+                      } catch {
+                        return '';
+                      }
+                    })()}
+                  </span>
+
+                  {/* Actions (Always visible when unlocked, resting subtle opacity when locked, brightens on hover) */}
                   <div
-                    className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                    className={`flex items-center gap-1 transition-all touch-always-visible ${
+                      isUnlocked
+                        ? 'opacity-100'
+                        : 'opacity-70 group-hover:opacity-100'
+                    }`}
                     onClick={(e) => e.stopPropagation()}
                   >
                     {/* Copy Link */}
@@ -410,8 +427,10 @@ export const BookmarkGrid: React.FC<BookmarkGridProps> = ({
                       type="button"
                       title="复制链接"
                       onClick={(e) => handleCopyLink(e, bm)}
-                      className={`p-1 rounded-lg cursor-pointer transition-colors ${
-                        isDark
+                      className={`p-1.5 rounded-lg cursor-pointer transition-all active:scale-95 ${
+                        copiedId === bm.id
+                          ? 'bg-emerald-500/15 text-emerald-500'
+                          : isDark
                           ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
                           : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
                       }`}
@@ -430,27 +449,33 @@ export const BookmarkGrid: React.FC<BookmarkGridProps> = ({
                         <button
                           type="button"
                           title={bm.isPinned ? '取消置顶' : '置顶'}
-                          onClick={() => onTogglePin(bm)}
-                          className={`p-1 rounded-lg cursor-pointer transition-colors ${
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onTogglePin(bm);
+                          }}
+                          className={`p-1.5 rounded-lg cursor-pointer transition-all active:scale-95 ${
                             bm.isPinned
-                              ? 'text-amber-400'
+                              ? 'text-amber-400 bg-amber-400/15 hover:bg-amber-400/25'
                               : isDark
-                              ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-                              : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+                              ? 'text-slate-400 hover:text-amber-400 hover:bg-slate-800'
+                              : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
                           }`}
                         >
-                          <Pin className="w-3.5 h-3.5" />
+                          <Pin className={`w-3.5 h-3.5 ${bm.isPinned ? 'fill-amber-400' : ''}`} />
                         </button>
 
                         {/* Edit */}
                         <button
                           type="button"
                           title="编辑网址"
-                          onClick={() => onEditBookmark(bm)}
-                          className={`p-1 rounded-lg cursor-pointer transition-colors ${
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditBookmark(bm);
+                          }}
+                          className={`p-1.5 rounded-lg cursor-pointer transition-all active:scale-95 ${
                             isDark
-                              ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-                              : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+                              ? 'text-sky-400 hover:text-sky-300 hover:bg-sky-500/20 bg-sky-500/10'
+                              : 'text-sky-600 hover:text-sky-700 hover:bg-sky-50 bg-sky-50/80 border border-sky-200/50'
                           }`}
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -460,9 +485,12 @@ export const BookmarkGrid: React.FC<BookmarkGridProps> = ({
                         <button
                           type="button"
                           title="删除网址"
-                          onClick={() => onDeleteBookmark(bm.id)}
-                          className={`p-1 rounded-lg text-rose-400 hover:text-rose-500 cursor-pointer transition-colors ${
-                            isDark ? 'hover:bg-slate-800' : 'hover:bg-rose-50'
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteBookmark(bm.id);
+                          }}
+                          className={`p-1.5 rounded-lg text-rose-400 hover:text-rose-500 cursor-pointer transition-all active:scale-95 ${
+                            isDark ? 'hover:bg-rose-500/20' : 'hover:bg-rose-50'
                           }`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
