@@ -63,6 +63,7 @@
 | **图标库** | Lucide React | 清晰一致的高品质矢量图标 |
 | **边缘计算** | Cloudflare Pages Functions | Serverless Edge API (`/functions/api/[[route]].ts`) |
 | **云端数据库** | Cloudflare D1 (SQLite) | 边缘分布式轻量级数据库，免费额度充裕 |
+| **自托管后端** | Node.js (Express) + MySQL 8 | `server/` 目录下的同构后端，接口与 Cloudflare 版完全兼容，见下文「Node.js + MySQL 后端」 |
 | **本地容灾** | Web Storage API | 离线优先架构，无网或无 D1 配置时自动持久化 |
 
 ---
@@ -97,6 +98,75 @@ npm run build
 ```
 
 构建产物将输出在 `dist/` 目录中。
+
+> 需要自托管、不依赖 Cloudflare？直接看下一节 **Node.js + MySQL 后端**，`npm run dev` 默认已改为由 Node.js 后端提供服务。
+
+---
+
+## 🐬 Node.js + MySQL 后端（自托管 / 本地运行）
+
+仓库在 `server/` 目录内置了一套 **Node.js（Express）+ MySQL** 后端，用来替换 Cloudflare Pages Functions + D1。前端代码无需任何改动，仍然请求同源的 `/api/*`，接口路径、请求/响应结构与鉴权方式与原 Cloudflare 版本保持一致。
+
+### 1. 配置 `.env`
+
+```bash
+cp .env.example .env
+```
+
+```dotenv
+# MySQL 连接串（ssl-mode=REQUIRED：强制 TLS 加密，不校验证书）
+DATABASE_URL=mysql://user:password@host:3306/database?ssl-mode=REQUIRED
+# 管理员 Token 的 HMAC 签名密钥（务必改成足够长的随机字符串）
+AUTH_SECRET=请替换为随机长密钥
+PORT=3000
+```
+
+也支持拆分的 `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE` 变量；`ssl-mode` 支持 `DISABLED`、`PREFERRED`、`REQUIRED`、`VERIFY_CA`、`VERIFY_IDENTITY`（也可用 `DB_SSL=true/false` 覆盖）。
+
+### 2. 初始化数据表
+
+```bash
+npm run db:init      # 可选：手动建表 + 空库写入默认数据
+```
+
+服务启动时也会自动执行 `CREATE TABLE IF NOT EXISTS`，并在空库时写入默认分类、书签与设置（`AUTO_SEED=false` 可关闭）。表结构见 [`schema.mysql.sql`](./schema.mysql.sql)。
+
+### 3. 启动
+
+```bash
+# 开发模式：Vite 中间件（HMR）+ Node.js API，http://localhost:3000
+npm run dev
+
+# 生产模式：托管 dist 静态文件 + Node.js API（先 npm run build）
+npm run build && npm run start:prod
+```
+
+### 4. 接口一览
+
+| 方法 | 路径 | 鉴权 | 说明 |
+| :--- | :--- | :--- | :--- |
+| GET | `/api/health` | 否 | 健康检查，探测 MySQL 连通性（保留 `isD1Bound` 字段兼容前端） |
+| GET/POST | `/api/auth/login` | 否 | 管理员密码登录，返回 Token 并写入 `auth_token` Cookie（30 天 / 1 天） |
+| POST | `/api/auth/logout` | 否 | 清除登录 Cookie |
+| GET/POST | `/api/auth/verify` | 否 | 校验当前 Token / Cookie 是否有效 |
+| POST | `/api/auth/password` | 是（或旧密码） | 首次设置 / 修改管理员密码 |
+| GET | `/api/data` | 否 | 分类、书签、设置全量数据；未登录时过滤私密分类及其书签，带 ETag/304 |
+| POST | `/api/bookmarks` | 是 | 新增或更新书签（支持只传部分字段，保留其余字段与 `createdAt`） |
+| DELETE | `/api/bookmarks/:id`、POST `/api/bookmarks/delete` | 是 | 删除书签 |
+| POST | `/api/categories` | 是 | 新增或更新分类 |
+| DELETE | `/api/categories/:id`、POST `/api/categories/delete` | 是 | 删除分类，其下书签事务内迁移到排序最前的其他分类 |
+| POST | `/api/settings` | 是 | 按 key 合并写入设置（`value` 以 JSON 存储，忽略 `adminPassword`） |
+| POST | `/api/sync` | 是 | 事务内全量覆盖同步分类 / 书签 / 设置（数组非空时删除不在列表中的旧记录） |
+
+鉴权 Token 放在 `Authorization: Bearer <token>`、`x-auth-token` 请求头或 `auth_token` Cookie 中均可。未设置管理员密码时进入「初始化模式」，所有写接口直接放行，与原 Cloudflare 版本行为一致。
+
+### 5. 实现要点
+
+- **数据库**：`mysql2/promise` 连接池（默认上限 10、开启 keepAlive），`utf8mb4` 存储中文、Emoji 与壁纸 URL；时间戳沿用毫秒 `BIGINT`，标签与设置项沿用 JSON 字符串。
+- **兼容迁移**：密码散列（`sha256("nexus_salt_v1:" + 密码)`）与数据字段完全沿用原项目，D1 里的数据可通过 `POST /api/sync` 直接导入 MySQL。
+- **安全**：Token 使用 HMAC-SHA256 签名并做常量时间比较；写接口统一鉴权；登录失败按 IP 限流（10 次 / 10 分钟，超限返回 429）；设置接口永不返回 `adminPassword`；生产环境通过 HTTPS 部署时建议设置 `COOKIE_SECURE=true`。
+- **可靠性**：分类删除、设置写入、全量同步均在事务中完成；统一 JSON 错误响应（`INVALID_JSON` / `INVALID_PAYLOAD` / `UNAUTHORIZED` / `CATEGORY_NOT_FOUND` 等），优雅退出时关闭连接池。
+- **冒烟测试**：另开一个终端执行 `node scripts/smoke-test.mjs http://localhost:3000`（覆盖 54 项断言：增删改查、鉴权、私密过滤、ETag、事务回退、限流等；测试会设置管理员密码，如需恢复“未设置密码”状态请清空 `admin_auth` 表）。
 
 ---
 
@@ -180,6 +250,16 @@ npx wrangler pages deploy dist --project-name=acrylic-glass-nav
 ├── functions/                     # Cloudflare Pages 边缘函数目录
 │   └── api/
 │       └── [[route]].ts          # D1 RESTful API 路由 (全增删改查及批量同步)
+├── server/                        # Node.js + MySQL 后端（替代 Cloudflare Functions + D1）
+│   ├── index.ts                   # 启动入口（加载 .env、连接 MySQL、启动 HTTP 服务）
+│   ├── prod.ts                    # 生产模式入口（npm run start:prod）
+│   ├── app.ts                     # Express 应用（JSON/CORS/错误处理/前端页面托管）
+│   ├── api.ts                     # /api 接口实现（认证、分类、书签、设置、全量同步）
+│   ├── db.ts                      # mysql2 连接池、自动建表、默认种子数据
+│   ├── auth.ts                    # 密码散列、HMAC Token、Cookie 工具
+│   └── init-db.ts                 # npm run db:init 入口
+├── scripts/
+│   └── smoke-test.mjs             # 后端接口冒烟测试脚本
 ├── public/                        # 静态资源目录
 ├── src/
 │   ├── components/                # React 组件
@@ -208,6 +288,8 @@ npx wrangler pages deploy dist --project-name=acrylic-glass-nav
 ├── metadata.json                  # 应用元信息
 ├── package.json                   # 依赖与脚本定义
 ├── schema.sql                     # Cloudflare D1 初始建表与种子数据
+├── schema.mysql.sql               # Node.js 后端 MySQL 建表语句
+├── server.ts                      # 旧入口兼容转发（实际实现位于 server/ 目录）
 ├── tsconfig.json                  # TypeScript 编译配置
 ├── vite.config.ts                 # Vite 配置文件
 └── wrangler.toml                  # Cloudflare Pages & D1 配置文件
